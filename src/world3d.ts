@@ -466,22 +466,58 @@ function addHub(scene: THREE.Scene) {
 
 function addStation(scene: THREE.Scene) {
   const x = LAYOUT.railway.x;
-  const hall = box(86, 18, 220, 0x9aa4b0, { metal: 0.35, rough: 0.3, emissive: 0xffe0c0, eInt: 0.1 });
-  hall.position.set(x, 11, 0);
+  const t15 = LAYOUT.trackX;
+  const t11 = LAYOUT.platformX;
+
+  // 候车厅放在股道东侧、朝向交通中心，不再用实心体块把列车包住
+  const hallX = x + 38;
+  const hall = box(20, 14, 140, 0x9aa4b0, { metal: 0.35, rough: 0.3, emissive: 0xffe0c0, eInt: 0.1 });
+  hall.position.set(hallX, 7.2, 0);
   scene.add(hall);
-  const roof = box(102, 1.6, 236, 0x5c4038, { rough: 0.55 });
-  roof.position.set(x, 20.4, 0);
-  scene.add(roof);
-  for (const dx of [-18, 0, 18]) {
-    const track = box(3.2, 0.2, 260, 0x2a2a2e, { rough: 0.8 });
-    track.position.set(x + dx, 0.2, 0);
+  const hallRoof = box(26, 1.0, 148, 0x5c4038, { rough: 0.55 });
+  hallRoof.position.set(hallX, 14.6, 0);
+  scene.add(hallRoof);
+
+  for (const tx of [t15, t11]) {
+    const track = box(3.2, 0.2, 280, 0x2a2a2e, { rough: 0.8 });
+    track.position.set(tx, 0.2, 0);
     scene.add(track);
-    const plat = box(7, 0.7, 200, 0xcfc6bb, { rough: 0.7 });
-    plat.position.set(x + dx + (dx === 0 ? 0 : dx > 0 ? 6 : -6), 0.55, 0);
-    scene.add(plat);
+    for (const dx of [-0.8, 0.8]) {
+      const rail = box(0.18, 0.16, 280, 0x8a9198, { metal: 0.7, rough: 0.35 });
+      rail.position.set(tx + dx, 0.36, 0);
+      scene.add(rail);
+    }
   }
+  const mid = (t15 + t11) / 2;
+  const plat = box(8.5, 0.7, 200, 0xcfc6bb, { rough: 0.7 });
+  plat.position.set(mid, 0.55, 0);
+  scene.add(plat);
+  const platW = box(6, 0.7, 200, 0xcfc6bb, { rough: 0.7 });
+  platW.position.set(t15 - 6, 0.55, 0);
+  scene.add(platW);
+
+  // 开敞雨棚：柱子 + 高屋顶，两端和侧面留空，俯视和跟车都能看到股道与列车
+  for (let z = -96; z <= 96; z += 24) {
+    for (const cx of [t15 - 10, t11 + 10]) {
+      const col = box(1.6, 14, 1.6, 0x6d5c56, { rough: 0.6 });
+      col.position.set(cx, 7.2, z);
+      scene.add(col);
+    }
+  }
+  for (const tx of [t15, t11]) {
+    const leaf = box(18, 0.9, 210, 0x6a4a40, { rough: 0.55 });
+    leaf.position.set(tx, 16.4, 0);
+    scene.add(leaf);
+  }
+  // 雨棚两端的门式框，标出进站口，中间仍是空的
+  for (const z of [-108, 108]) {
+    const lintel = box(36, 1.1, 2.2, 0x6a4a40, { rough: 0.55 });
+    lintel.position.set((t15 + t11) / 2, 16.4, z);
+    scene.add(lintel);
+  }
+
   const tag = labelSprite("虹桥火车站", "#fff4e8", 44, 10);
-  tag.position.set(x, 24, 0);
+  tag.position.set(x, 22, 0);
   scene.add(tag);
 }
 
@@ -763,12 +799,24 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
       if (clip) {
         const behind = clip.object.position.clone();
         const back = new THREE.Vector3(0, 0, -1).applyQuaternion(clip.object.quaternion);
-        behind.add(back.multiplyScalar(48));
-        behind.y += 22;
-        camera.position.lerp(behind, 0.06);
-        const tgt = clip.object.position.clone();
-        tgt.y += 4;
-        controls.target.lerp(tgt, 0.08);
+        if (clip.info.kind === "train") {
+          // 侧面 3/4 拉开，避免钻进雨棚屋顶；从东侧看清车身涂装
+          behind.add(back.multiplyScalar(72));
+          behind.x += 42;
+          behind.y = clip.object.position.y + 26;
+          camera.position.lerp(behind, 0.06);
+          const tgt = clip.object.position.clone();
+          tgt.y += 3;
+          tgt.x -= 2;
+          controls.target.lerp(tgt, 0.08);
+        } else {
+          behind.add(back.multiplyScalar(48));
+          behind.y += 22;
+          camera.position.lerp(behind, 0.06);
+          const tgt = clip.object.position.clone();
+          tgt.y += 4;
+          controls.target.lerp(tgt, 0.08);
+        }
       }
     }
     controls.update();
