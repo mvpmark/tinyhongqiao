@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+const url = process.argv[2] || 'http://127.0.0.1:8765/';
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--window-size=1440,900'] });
+const pg = await b.newPage(); await pg.setViewport({ width: 1440, height: 900 });
+const errs = [];
+pg.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
+pg.on('pageerror', e => errs.push('PAGEERR ' + e.message + '\n' + e.stack));
+const t0 = Date.now();
+await pg.goto(url, { waitUntil: 'load' });
+await pg.waitForFunction(() => window.__thq, { timeout: 60000 }).catch(() => {});
+console.log('load ms', Date.now() - t0);
+await new Promise(r => setTimeout(r, 3000));
+const js = process.argv[3];
+if (js) console.log(JSON.stringify(await pg.evaluate(js), null, 1));
+await pg.screenshot({ path: 'shots/' + (process.argv[4] || 'a') + '.png' });
+console.log(errs.slice(0, 20).join('\n'));
+await b.close();
