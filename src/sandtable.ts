@@ -273,18 +273,18 @@ export function drawSandTable(opts: {
   const { ctx, w, h, planes, cam, focus, hoverId, now } = opts;
   const rot = opts.rot ?? (-12 * Math.PI) / 180;
 
-  // cooler dusk / night-city poster — not California blue, not hotel gold
+  // dusk sky over the current night-glass table — peach horizon, keep UI accents
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, "#141a30");
-  sky.addColorStop(0.32, "#1a1432");
-  sky.addColorStop(0.58, "#0d1222");
-  sky.addColorStop(1, "#06080f");
+  sky.addColorStop(0, "#f4c3a3");
+  sky.addColorStop(0.28, "#e8896c");
+  sky.addColorStop(0.58, "#8a4a55");
+  sky.addColorStop(1, "#2a1816");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  const glow = ctx.createRadialGradient(w * 0.68, h * 0.18, 6, w * 0.55, h * 0.38, w * 0.55);
-  glow.addColorStop(0, "rgba(130, 150, 255, 0.18)");
-  glow.addColorStop(0.4, "rgba(94, 242, 196, 0.05)");
+  const glow = ctx.createRadialGradient(w * 0.68, h * 0.16, 6, w * 0.55, h * 0.4, w * 0.58);
+  glow.addColorStop(0, "rgba(255, 210, 160, 0.42)");
+  glow.addColorStop(0.4, "rgba(255, 140, 110, 0.12)");
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
@@ -296,7 +296,7 @@ export function drawSandTable(opts: {
   ctx.rotate(rot);
   ctx.translate(-cam.x, -cam.y);
 
-  ctx.fillStyle = "rgba(12, 16, 28, 0.92)";
+  ctx.fillStyle = "rgba(24, 16, 22, 0.9)";
   roundRect(ctx, -280, -240, 560, 480, 24);
   ctx.fill();
 
@@ -343,8 +343,8 @@ export function drawSandTable(opts: {
 
   ctx.restore();
 
-  ctx.fillStyle = "rgba(184, 200, 230, 0.68)";
+  ctx.fillStyle = "rgba(248, 230, 214, 0.78)";
   ctx.font = "11px Syne, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("位置根据航班动态推算 · 夜城沙盘 · T1 东 / T2 西 / 交通中心更西", 14, h - 14);
+  ctx.fillText("位置根据航班动态推算 · 傍晚沙盘 · T1 东 / T2 西 / 交通中心更西", 14, h - 14);
 }

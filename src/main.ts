@@ -27,7 +27,7 @@ app.innerHTML = `
     <div class="brand">
       <p class="en">Tiny Hongqiao</p>
       <h1>虹桥</h1>
-      <p class="tag">夜城里的一座机场</p>
+      <p class="tag">傍晚的一座城市机场</p>
     </div>
     <div class="clock">
       <div class="time" id="clockTime">––:––</div>
