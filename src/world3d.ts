@@ -210,24 +210,168 @@ function makeAirplane(kind: "A321" | "C919", paint: LiveryPaint) {
   return g;
 }
 
-function makeTrain(color: number) {
+/** 京沪高铁复兴号涂装：瑞龙智行（智能）vs 红神龙（标准长编） */
+type TrainLiveryId = "ruilong" | "hongshenlong";
+
+type TrainPaint = {
+  id: TrainLiveryId;
+  /** 银灰色车体 */
+  body: number;
+  /** 窗带深灰 */
+  windowBand: number;
+  /** 腰线中国红 */
+  red: number;
+  /** 瑞龙智行才有的故宫红 / 祥龙金飘带 */
+  palaceRed?: number;
+  gold?: number;
+  noseLong: boolean;
+};
+
+const TRAIN_PAINT: Record<TrainLiveryId, TrainPaint> = {
+  // CR400AF-BS 瑞龙智行：银灰 + 中国红/故宫红/祥龙金飘带，长锐鼻
+  ruilong: {
+    id: "ruilong",
+    body: 0xd8dde3,
+    windowBand: 0x2a3038,
+    red: 0xc8102e,
+    palaceRed: 0x9b1b30,
+    gold: 0xc9a227,
+    noseLong: true,
+  },
+  // CR400AF-B 红神龙：银灰 + 直红腰线，无智能飘带
+  hongshenlong: {
+    id: "hongshenlong",
+    body: 0xd5dadf,
+    windowBand: 0x2a3038,
+    red: 0xc8102e,
+    noseLong: false,
+  },
+};
+
+function trainSideTexture(paint: TrainPaint, isHead: boolean) {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 256;
+  const g = c.getContext("2d")!;
+  // silver-gray body
+  g.fillStyle = `#${paint.body.toString(16).padStart(6, "0")}`;
+  g.fillRect(0, 0, 1024, 256);
+  // dark window band
+  g.fillStyle = `#${paint.windowBand.toString(16).padStart(6, "0")}`;
+  g.fillRect(0, 72, 1024, 58);
+  // windows
+  g.fillStyle = "#6a7a8c";
+  for (let x = isHead ? 180 : 40; x < 980; x += 52) {
+    g.fillRect(x, 80, 34, 42);
+  }
+  const red = `#${paint.red.toString(16).padStart(6, "0")}`;
+  if (paint.id === "ruilong" && paint.palaceRed != null && paint.gold != null) {
+    // 瑞龙智行：中国红 / 故宫红 / 祥龙金飘带（非直腰线）
+    const palace = `#${paint.palaceRed.toString(16).padStart(6, "0")}`;
+    const gold = `#${paint.gold.toString(16).padStart(6, "0")}`;
+    const ribbon = (y0: number, amp: number, color: string, thick: number) => {
+      g.beginPath();
+      g.moveTo(0, y0);
+      for (let x = 0; x <= 1024; x += 8) {
+        const y = y0 + Math.sin(x * 0.012 + 0.4) * amp + Math.sin(x * 0.004) * (amp * 0.35);
+        g.lineTo(x, y);
+      }
+      g.strokeStyle = color;
+      g.lineWidth = thick;
+      g.stroke();
+    };
+    ribbon(168, 10, red, 10);
+    ribbon(178, 8, palace, 7);
+    ribbon(186, 6, gold, 5);
+  } else {
+    // 红神龙：直红腰线
+    g.fillStyle = red;
+    g.fillRect(0, 168, 1024, 14);
+  }
+  // CR mark + 复兴号（烫金感）
+  g.fillStyle = paint.gold != null ? `#${paint.gold.toString(16).padStart(6, "0")}` : red;
+  g.font = "700 36px Syne, 'PingFang SC', sans-serif";
+  g.fillText("CR", isHead ? 48 : 36, 54);
+  g.font = "600 32px Syne, 'PingFang SC', sans-serif";
+  g.fillStyle = paint.gold != null ? `#${paint.gold.toString(16).padStart(6, "0")}` : "#8a1a28";
+  g.fillText("复兴号", isHead ? 120 : 100, 54);
+  if (paint.id === "ruilong") {
+    g.font = "500 22px Syne, 'PingFang SC', sans-serif";
+    g.fillStyle = "#8a1a28";
+    g.fillText("瑞龙智行", isHead ? 260 : 240, 52);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeTrain(paint: TrainPaint) {
   const g = new THREE.Group();
-  const car = (z: number, isHead = false) => {
-    const body = box(3.2, 2.6, isHead ? 14 : 13, color, {
-      metal: 0.25,
-      rough: 0.4,
-      emissive: 0x1a2230,
-      eInt: 0.12,
+  const bodyMat = () =>
+    new THREE.MeshStandardMaterial({
+      color: paint.body,
+      metalness: 0.42,
+      roughness: 0.32,
     });
+  const car = (z: number, isHead = false) => {
+    const len = isHead ? (paint.noseLong ? 15.2 : 14) : 13;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, len), bodyMat());
     body.position.set(0, 1.5, z);
+    body.castShadow = true;
+    body.receiveShadow = true;
     g.add(body);
-    const stripe = box(3.28, 0.25, isHead ? 13 : 12, 0xd4af37);
-    stripe.position.set(0, 2.3, z);
-    g.add(stripe);
+    // side livery panels
+    const tex = trainSideTexture(paint, isHead);
+    const sideMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      metalness: 0.28,
+      roughness: 0.38,
+    });
+    const mkSide = (x: number, flip: boolean) => {
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.96, 2.35), sideMat.clone());
+      if (flip) {
+        panel.rotation.y = Math.PI;
+        panel.scale.x = -1;
+      }
+      panel.position.set(x, 1.55, z);
+      panel.castShadow = true;
+      g.add(panel);
+    };
+    mkSide(1.62, false);
+    mkSide(-1.62, true);
+    // roof strip
+    const roof = box(3.0, 0.18, len * 0.92, 0xc5ccd4, { metal: 0.35, rough: 0.4 });
+    roof.position.set(0, 2.88, z);
+    g.add(roof);
     if (isHead) {
-      const nose = box(3, 2.2, 2.4, color, { metal: 0.3, rough: 0.35 });
-      nose.position.set(0, 1.4, z + 8);
+      // longer/sharper nose for 瑞龙智行 AF-BS
+      const noseLen = paint.noseLong ? 4.2 : 2.6;
+      const nose = new THREE.Mesh(
+        new THREE.ConeGeometry(1.45, noseLen, 10),
+        new THREE.MeshStandardMaterial({ color: paint.body, metalness: 0.45, roughness: 0.28 }),
+      );
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, 1.35, z + len / 2 + noseLen * 0.28);
+      nose.castShadow = true;
       g.add(nose);
+      // windshield dark
+      const glass = box(2.6, 1.1, 0.2, 0x1a2430, { metal: 0.2, rough: 0.2 });
+      glass.position.set(0, 2.0, z + len / 2 - 0.2);
+      g.add(glass);
+      // CR red nose tip flash
+      const tip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 8, 8),
+        new THREE.MeshStandardMaterial({
+          color: paint.red,
+          metalness: 0.3,
+          roughness: 0.4,
+          emissive: paint.red,
+          emissiveIntensity: 0.2,
+        }),
+      );
+      tip.position.set(0, 1.2, z + len / 2 + noseLen * 0.55);
+      g.add(tip);
     }
   };
   car(16, true);
@@ -422,8 +566,8 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
     textureUrl: "/liveries/MU2160-b657t.png",
     reg: "B657T",
   });
-  const g15 = makeTrain(0x2c3a4a);
-  const g11 = makeTrain(0x243044);
+  const g15 = makeTrain(TRAIN_PAINT.ruilong);
+  const g11 = makeTrain(TRAIN_PAINT.hongshenlong);
   scene.add(p9c, p5142, p2160, g15, g11);
 
   const clips: Clip[] = [
@@ -513,7 +657,7 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
         to: "上海虹桥",
         status: "到达 16:38",
         stage: "进站",
-        meta: "公开时刻表模拟 · 去哪儿 2026-12-07",
+        meta: "模拟 · CR400AF-BS · 瑞龙智行 · 去哪儿 2026-12-07",
       },
       object: g15,
       duration: 16000,
@@ -534,7 +678,7 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
         to: "上海虹桥",
         status: "到达 14:39",
         stage: "停站",
-        meta: "公开时刻表模拟 · 去哪儿 2026-11-27",
+        meta: "模拟 · CR400AF-B · 红神龙 · 去哪儿 2026-11-27",
       },
       object: g11,
       duration: 8000,

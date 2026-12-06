@@ -193,10 +193,16 @@ function setSheet(open: boolean) {
 
 function actorCardCopy(a: ActorInfo): { kicker: string; title: string; route: string } {
   if (a.kind === "train") {
+    const livery =
+      a.id === "G15"
+        ? "CR400AF-BS · 瑞龙智行"
+        : a.id === "G11"
+          ? "CR400AF-B · 红神龙"
+          : "复兴号";
     return {
-      kicker: "火车进站 · 模拟",
+      kicker: a.id === "G15" ? "火车进站 · 模拟 · 瑞龙智行" : "火车 · 模拟",
       title: `${a.id} ${a.title}`,
-      route: `${a.from} → ${a.to}<br>${a.status} · ${a.meta}`,
+      route: `${a.from} → ${a.to}<br>${a.status}<br>模拟 · ${livery}`,
     };
   }
   const plane = planes.find((p) => p.flightNumber === a.id);
@@ -331,8 +337,30 @@ function showShareCard(a: ActorInfo) {
   const isTrain = a.kind === "train";
   const d = a.detail;
   if (isTrain || !d) {
-    shareCard.innerHTML = `
-      <div class="share-kicker">${isTrain ? "这一班 · 火车 · 模拟" : "这一班 · 收藏卡"}</div>
+    const trainLivery =
+      a.id === "G15"
+        ? { model: "CR400AF-BS", name: "瑞龙智行", note: "17 编 · 智能动车组 · 模拟常见担当" }
+        : a.id === "G11"
+          ? { model: "CR400AF-B", name: "红神龙", note: "17 编 · 标准长编 · 模拟常见担当" }
+          : { model: "复兴号", name: "模拟", note: "公开时刻表模拟" };
+    shareCard.innerHTML = isTrain
+      ? `
+      <div class="share-kicker">这一班 · 火车 · 模拟</div>
+      <div class="share-fn">${a.id}</div>
+      <div class="share-route">${a.from} → ${a.to}</div>
+      <div class="share-livery spring">模拟 · ${trainLivery.model} · ${trainLivery.name}<br>${trainLivery.note}</div>
+      <div class="share-meta">
+        <span>${a.title}</span>
+        <span>${a.status}</span>
+        <span>${world.stageOf(a.id) || a.stage}</span>
+        <span>${trainLivery.model}</span>
+        <span>${trainLivery.name}</span>
+      </div>
+      <div class="share-time">${a.meta} · 非 12306 实时 · 车型按公开观测模拟</div>
+      <button type="button" class="share-close">收起</button>
+    `
+      : `
+      <div class="share-kicker">这一班 · 收藏卡</div>
       <div class="share-fn">${a.id}</div>
       <div class="share-route">${a.from} → ${a.to}</div>
       <div class="share-meta">
@@ -340,7 +368,7 @@ function showShareCard(a: ActorInfo) {
         <span>${a.status}</span>
         <span>${world.stageOf(a.id) || a.stage}</span>
       </div>
-      <div class="share-time">${isTrain ? a.meta : `快照 ${formatWhen(capturedAt)} · 位置根据航班动态推算`}</div>
+      <div class="share-time">快照 ${formatWhen(capturedAt)} · 位置根据航班动态推算</div>
       <button type="button" class="share-close">收起</button>
     `;
   } else {
