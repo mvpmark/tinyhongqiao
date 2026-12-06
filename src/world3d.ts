@@ -266,39 +266,43 @@ function trainSideTexture(paint: TrainPaint, isHead: boolean) {
   }
   const red = `#${paint.red.toString(16).padStart(6, "0")}`;
   if (paint.id === "ruilong" && paint.palaceRed != null && paint.gold != null) {
-    // 瑞龙智行：中国红 / 故宫红 / 祥龙金飘带（非直腰线）
+    // 瑞龙智行：宽幅中国红 / 故宫红 / 祥龙金飘带（与红神龙直腰线明确区分）
     const palace = `#${paint.palaceRed.toString(16).padStart(6, "0")}`;
     const gold = `#${paint.gold.toString(16).padStart(6, "0")}`;
-    const ribbon = (y0: number, amp: number, color: string, thick: number) => {
+    const fillRibbon = (y0: number, amp: number, half: number, color: string) => {
       g.beginPath();
-      g.moveTo(0, y0);
-      for (let x = 0; x <= 1024; x += 8) {
-        const y = y0 + Math.sin(x * 0.012 + 0.4) * amp + Math.sin(x * 0.004) * (amp * 0.35);
-        g.lineTo(x, y);
+      for (let x = 0; x <= 1024; x += 6) {
+        const y = y0 + Math.sin(x * 0.011 + 0.25) * amp + Math.sin(x * 0.0034 + 1.1) * amp * 0.45;
+        if (x === 0) g.moveTo(x, y - half);
+        else g.lineTo(x, y - half);
       }
-      g.strokeStyle = color;
-      g.lineWidth = thick;
-      g.stroke();
+      for (let x = 1024; x >= 0; x -= 6) {
+        const y = y0 + Math.sin(x * 0.011 + 0.25) * amp + Math.sin(x * 0.0034 + 1.1) * amp * 0.45;
+        g.lineTo(x, y + half);
+      }
+      g.closePath();
+      g.fillStyle = color;
+      g.fill();
     };
-    ribbon(168, 10, red, 10);
-    ribbon(178, 8, palace, 7);
-    ribbon(186, 6, gold, 5);
+    fillRibbon(188, 26, 18, red);
+    fillRibbon(198, 22, 12, palace);
+    fillRibbon(210, 16, 8, gold);
   } else {
     // 红神龙：直红腰线
     g.fillStyle = red;
-    g.fillRect(0, 168, 1024, 14);
+    g.fillRect(0, 176, 1024, 16);
   }
   // CR mark + 复兴号（烫金感）
   g.fillStyle = paint.gold != null ? `#${paint.gold.toString(16).padStart(6, "0")}` : red;
-  g.font = "700 36px Syne, 'PingFang SC', sans-serif";
-  g.fillText("CR", isHead ? 48 : 36, 54);
-  g.font = "600 32px Syne, 'PingFang SC', sans-serif";
+  g.font = "700 48px Syne, 'PingFang SC', sans-serif";
+  g.fillText("CR", isHead ? 40 : 28, 56);
+  g.font = "700 44px Syne, 'PingFang SC', sans-serif";
   g.fillStyle = paint.gold != null ? `#${paint.gold.toString(16).padStart(6, "0")}` : "#8a1a28";
-  g.fillText("复兴号", isHead ? 120 : 100, 54);
+  g.fillText("复兴号", isHead ? 130 : 110, 56);
   if (paint.id === "ruilong") {
-    g.font = "500 22px Syne, 'PingFang SC', sans-serif";
-    g.fillStyle = "#8a1a28";
-    g.fillText("瑞龙智行", isHead ? 260 : 240, 52);
+    g.font = "700 34px Syne, 'PingFang SC', sans-serif";
+    g.fillStyle = paint.gold != null ? `#${paint.gold.toString(16).padStart(6, "0")}` : "#8a1a28";
+    g.fillText("瑞龙智行", isHead ? 300 : 280, 54);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -315,7 +319,7 @@ function makeTrain(paint: TrainPaint) {
       roughness: 0.32,
     });
   const car = (z: number, isHead = false) => {
-    const len = isHead ? (paint.noseLong ? 15.2 : 14) : 13;
+    const len = isHead ? (paint.noseLong ? 11.4 : 10.2) : 9.4;
     const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.6, len), bodyMat());
     body.position.set(0, 1.5, z);
     body.castShadow = true;
@@ -374,9 +378,18 @@ function makeTrain(paint: TrainPaint) {
       g.add(tip);
     }
   };
-  car(16, true);
-  car(2);
-  car(-12);
+  // 8 节紧凑编组（沙盘示意 17 节长编），车厢间隙尽量收掉
+  const bodyLen = 9.4;
+  const headLen = paint.noseLong ? 11.4 : 10.2;
+  const gap = 0.12;
+  const total = headLen + bodyLen * 7 + gap * 7;
+  let zFront = total / 2;
+  car(zFront - headLen / 2, true);
+  zFront -= headLen + gap;
+  for (let i = 0; i < 7; i++) {
+    car(zFront - bodyLen / 2);
+    zFront -= bodyLen + gap;
+  }
   g.traverse((o) => {
     o.userData.pick = true;
   });
@@ -385,40 +398,71 @@ function makeTrain(paint: TrainPaint) {
 
 function addGround(scene: THREE.Scene) {
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(980, 980),
-    new THREE.MeshStandardMaterial({ color: 0x2a1c1a, roughness: 0.95, metalness: 0.02 }),
+    new THREE.PlaneGeometry(1600, 1400),
+    new THREE.MeshStandardMaterial({ color: 0x2c1e1b, roughness: 0.95, metalness: 0.02 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const apron = new THREE.Mesh(
-    new THREE.PlaneGeometry(420, 560),
+  const field = new THREE.Mesh(
+    new THREE.PlaneGeometry(620, 720),
     new THREE.MeshStandardMaterial({ color: 0x3a3338, roughness: 0.9 }),
   );
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.set(-20, 0.05, 0);
-  apron.receiveShadow = true;
-  scene.add(apron);
+  field.rotation.x = -Math.PI / 2;
+  field.position.set(0, 0.04, 0);
+  field.receiveShadow = true;
+  scene.add(field);
+
+  // 西侧枢纽与车站前的灰色路面
+  const westApron = new THREE.Mesh(
+    new THREE.PlaneGeometry(260, 360),
+    new THREE.MeshStandardMaterial({ color: 0x42444a, roughness: 0.88 }),
+  );
+  westApron.rotation.x = -Math.PI / 2;
+  westApron.position.set(-300, 0.06, 0);
+  westApron.receiveShadow = true;
+  scene.add(westApron);
 }
 
-function addRunway(scene: THREE.Scene, x: number) {
-  const half = LAYOUT.runwayHalfLen + 36;
-  const strip = box(16, 0.16, half * 2, 0x4a4a50, { rough: 0.85 });
+function addRunway(scene: THREE.Scene, x: number, southId: string, northId: string) {
+  const half = LAYOUT.runwayHalfLen + 40;
+  const strip = box(18, 0.18, half * 2, 0x4a4a50, { rough: 0.85 });
   strip.position.set(x, 0.12, 0);
   scene.add(strip);
-  for (let z = -half + 10; z < half; z += 18) {
-    const mark = box(0.7, 0.08, 8, 0xf2f2e8, { rough: 0.6 });
+  // 平行滑行道（内侧）
+  const inner = Math.sign(x) === 0 ? -1 : -Math.sign(x);
+  const twy = box(10, 0.12, half * 2 - 20, 0x45454c, { rough: 0.88 });
+  twy.position.set(x + inner * 22, 0.1, 0);
+  scene.add(twy);
+  for (let z = -half + 14; z < half; z += 16) {
+    const mark = box(0.85, 0.08, 7.5, 0xf2f2e8, { rough: 0.6 });
     mark.position.set(x, 0.22, z);
     scene.add(mark);
   }
   const edge = (dx: number) => {
-    const e = box(0.35, 0.1, half * 2, 0xf2f2e8);
+    const e = box(0.4, 0.1, half * 2, 0xf2f2e8);
     e.position.set(x + dx, 0.22, 0);
     scene.add(e);
   };
-  edge(-7.4);
-  edge(7.4);
+  edge(-8.4);
+  edge(8.4);
+  const num = (text: string, z: number) => {
+    const tag = labelSprite(text, "#f4f1ea", 18, 8);
+    tag.position.set(x, 2.2, z);
+    scene.add(tag);
+  };
+  num(southId, half - 22);
+  num(northId, -(half - 22));
+}
+
+function addTaxiConnectors(scene: THREE.Scene) {
+  const half = LAYOUT.runwayHalfLen - 30;
+  for (const z of [-half * 0.7, -half * 0.25, half * 0.25, half * 0.7]) {
+    const link = box(LAYOUT.runwayEastX - LAYOUT.runwayWestX - 28, 0.1, 9, 0x45454c, { rough: 0.88 });
+    link.position.set(0, 0.09, z);
+    scene.add(link);
+  }
 }
 
 function addTerminal(
@@ -430,95 +474,132 @@ function addTerminal(
   name: string,
   glow: number,
 ) {
-  const podium = box(w + 18, 1.2, d + 24, 0x2d2628, { rough: 0.9 });
+  const towardRunway = x > 0 ? -1 : 1;
+  const podium = box(w + 22, 1.2, d + 28, 0x2d2628, { rough: 0.9 });
   podium.position.set(x, 0.6, z);
   scene.add(podium);
-  const hall = box(w, 16, d, 0x7b8ea3, { metal: 0.45, rough: 0.22, emissive: glow, eInt: 0.2 });
-  hall.position.set(x, 9, z);
+  const hall = box(w, 15, d, 0x8a9aab, { metal: 0.4, rough: 0.24, emissive: glow, eInt: 0.16 });
+  hall.position.set(x, 8.7, z);
   scene.add(hall);
-  const roof = box(w + 8, 1.1, d + 8, 0x4a3532, { rough: 0.6 });
-  roof.position.set(x, 17.2, z);
+  // 玻璃窗带，避免整栋是一块实心墙
+  const glass = box(w + 0.3, 4.2, d * 0.92, 0x9ec4d8, { metal: 0.55, rough: 0.15, emissive: 0xffd2b0, eInt: 0.08 });
+  glass.position.set(x, 10.2, z);
+  scene.add(glass);
+  const roof = box(w + 10, 1.2, d + 10, 0x5a4038, { rough: 0.58 });
+  roof.position.set(x, 16.8, z);
   scene.add(roof);
-  // simple piers toward the runways
-  const towardRunway = x > 0 ? -1 : 1;
-  for (const oz of [-d * 0.28, 0, d * 0.28]) {
-    const pier = box(28, 8, 14, 0x6d7f94, { metal: 0.4, rough: 0.28, emissive: glow, eInt: 0.12 });
-    pier.position.set(x + towardRunway * (w / 2 + 14), 5, z + oz);
+  // 向跑道伸出的指廊 + 廊桥
+  const fingers = 5;
+  for (let i = 0; i < fingers; i++) {
+    const oz = -d * 0.36 + (i * d * 0.72) / (fingers - 1);
+    const pier = box(34, 6.5, 11, 0x7b8ea0, { metal: 0.38, rough: 0.28, emissive: glow, eInt: 0.1 });
+    pier.position.set(x + towardRunway * (w / 2 + 16), 4.2, z + oz);
     scene.add(pier);
+    const bridge = box(16, 1.1, 2.2, 0xb9c4ce, { metal: 0.45, rough: 0.3 });
+    bridge.position.set(x + towardRunway * (w / 2 + 40), 3.6, z + oz);
+    scene.add(bridge);
   }
-  const tag = labelSprite(name, "#ffe7d2", 26, 8);
+  const tag = labelSprite(name, "#ffe7d2", 28, 8);
   tag.position.set(x, 20, z);
   scene.add(tag);
 }
 
 function addHub(scene: THREE.Scene) {
   const { x, z, w, d } = LAYOUT.hub;
-  const hall = box(w + 8, 12, d + 10, 0x8b7d74, { metal: 0.3, rough: 0.4, emissive: 0xffc8a0, eInt: 0.12 });
-  hall.position.set(x, 6.2, z);
+  const hall = box(w, 11, d, 0x9aa0a8, { metal: 0.3, rough: 0.38, emissive: 0xffc8a0, eInt: 0.1 });
+  hall.position.set(x, 5.8, z);
   scene.add(hall);
-  const roof = box(w + 16, 0.8, d + 16, 0x3c2a28);
-  roof.position.set(x, 12.4, z);
+  const roof = box(w + 12, 0.9, d + 14, 0x5a3f38, { rough: 0.55 });
+  roof.position.set(x, 11.6, z);
   scene.add(roof);
+  // T2 → 交通中心 → 火车站 的连廊
+  const toT2 = box(40, 5, 10, 0x8e97a2, { metal: 0.32, rough: 0.35 });
+  toT2.position.set((x + LAYOUT.t2.x) / 2, 6, z - 6);
+  scene.add(toT2);
+  const toRail = box(36, 5, 10, 0x8e97a2, { metal: 0.32, rough: 0.35 });
+  toRail.position.set((x + LAYOUT.railway.x) / 2, 6, z - 4);
+  scene.add(toRail);
   const tag = labelSprite("交通中心", "#f0d2b8", 32, 8);
   tag.position.set(x, 15, z);
   scene.add(tag);
 }
 
 function addStation(scene: THREE.Scene) {
-  const x = LAYOUT.railway.x;
-  const t15 = LAYOUT.trackX;
-  const t11 = LAYOUT.platformX;
-  const mid = (t15 + t11) / 2;
+  const tracks = LAYOUT.tracks;
+  const mid = (tracks[0] + tracks[tracks.length - 1]) / 2;
+  const span = tracks[tracks.length - 1] - tracks[0] + 24;
 
-  // 候车厅只占股道东侧一小段，浅色，避免再变成挡视线的棕色体块
-  const hallX = x + 42;
-  const hall = box(16, 11, 72, 0xb9c3ce, { metal: 0.28, rough: 0.38, emissive: 0xffe0c0, eInt: 0.08 });
-  hall.position.set(hallX, 5.7, 48);
+  // 东侧候车大厅，靠交通中心一侧，不覆盖股道
+  const hallX = tracks[tracks.length - 1] + 28;
+  const hall = box(22, 16, 120, 0xc2ccd6, { metal: 0.28, rough: 0.36, emissive: 0xffe0c0, eInt: 0.08 });
+  hall.position.set(hallX, 8.2, 36);
   scene.add(hall);
-  const hallRoof = box(20, 0.7, 78, 0x8a6e62, { rough: 0.55 });
-  hallRoof.position.set(hallX, 11.5, 48);
+  const hallRoof = box(28, 1.0, 130, 0x8a6e62, { rough: 0.55 });
+  hallRoof.position.set(hallX, 16.6, 36);
   scene.add(hallRoof);
+  const facade = box(0.6, 10, 100, 0xa9c7d8, { metal: 0.5, rough: 0.18, emissive: 0xffd8b8, eInt: 0.1 });
+  facade.position.set(hallX - 11.2, 9, 36);
+  scene.add(facade);
 
-  for (const tx of [t15, t11]) {
-    const track = box(3.2, 0.2, 300, 0x2a2a2e, { rough: 0.8 });
+  for (let i = 0; i < tracks.length; i++) {
+    const tx = tracks[i];
+    const track = box(3.2, 0.2, 320, 0x2a2a2e, { rough: 0.8 });
     track.position.set(tx, 0.2, 0);
     scene.add(track);
     for (const dx of [-0.8, 0.8]) {
-      const rail = box(0.18, 0.16, 300, 0x9aa3aa, { metal: 0.7, rough: 0.35 });
+      const rail = box(0.18, 0.16, 320, 0x9aa3aa, { metal: 0.7, rough: 0.35 });
       rail.position.set(tx + dx, 0.36, 0);
       scene.add(rail);
     }
+    if (i < tracks.length - 1) {
+      const plat = box(Math.abs(tracks[i + 1] - tx) - 4.2, 0.7, 230, 0xcfc6bb, { rough: 0.7 });
+      plat.position.set((tx + tracks[i + 1]) / 2, 0.55, 0);
+      scene.add(plat);
+    }
   }
-  const plat = box(8.5, 0.7, 210, 0xcfc6bb, { rough: 0.7 });
-  plat.position.set(mid, 0.55, 0);
-  scene.add(plat);
-  const platW = box(6, 0.7, 210, 0xcfc6bb, { rough: 0.7 });
-  platW.position.set(t15 - 6, 0.55, 0);
-  scene.add(platW);
 
-  // 高而镂空的雨棚：细梁 + 间隔，俯视和跟车都能直接看到股道与两趟车
-  const colH = 22;
-  for (let z = -108; z <= 108; z += 18) {
-    for (const cx of [t15 - 9, t11 + 9]) {
-      const col = box(1.2, colH, 1.2, 0x8a7a72, { metal: 0.25, rough: 0.55 });
+  // 高而镂空的宽雨棚，覆盖多股道
+  const colH = 20;
+  for (let z = -120; z <= 120; z += 20) {
+    for (const cx of [tracks[0] - 8, tracks[tracks.length - 1] + 8]) {
+      const col = box(1.4, colH, 1.4, 0x8a7a72, { metal: 0.25, rough: 0.55 });
       col.position.set(cx, colH / 2 + 0.2, z);
       scene.add(col);
     }
-    // 横梁
-    const beam = box(t11 - t15 + 20, 0.7, 1.4, 0x8a6e62, { rough: 0.5 });
+    const beam = box(span, 0.7, 1.5, 0x8a6e62, { rough: 0.5 });
     beam.position.set(mid, colH + 0.4, z);
     scene.add(beam);
-    // 短屋面板，梁与梁之间留空
-    for (const tx of [t15, t11]) {
-      const slat = box(11, 0.35, 7, 0x9a7b6c, { rough: 0.55 });
+    for (const tx of tracks) {
+      const slat = box(8, 0.32, 8, 0x9a7b6c, { rough: 0.55 });
       slat.position.set(tx, colH + 0.9, z);
       scene.add(slat);
     }
   }
 
-  const tag = labelSprite("虹桥火车站", "#fff4e8", 44, 10);
+  const tag = labelSprite("虹桥火车站", "#fff4e8", 52, 11);
   tag.position.set(mid, colH + 6, 0);
   scene.add(tag);
+}
+
+function addParkedAircraft(scene: THREE.Scene) {
+  const parked: Array<{ kind: "A321" | "C919"; x: number; z: number; rot: number; paint: LiveryPaint }> = [
+    { kind: "A321", x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 48, z: -100, rot: 0, paint: { body: 0xf7f9fc, accent: 0x2f6fb5, tail: 0xffffff } },
+    { kind: "A321", x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 48, z: -62, rot: 0, paint: { body: 0xf7f9fc, accent: 0xc41e3a, tail: 0xffffff } },
+    { kind: "C919", x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 48, z: 88, rot: 0, paint: { body: 0xf7f9fc, accent: 0x2f6fb5, tail: 0xffffff } },
+    { kind: "A321", x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 48, z: 130, rot: 0, paint: { body: 0xf7f9fc, accent: 0x2f6fb5, tail: 0xffffff } },
+    { kind: "A321", x: LAYOUT.t1.x - LAYOUT.t1.w * 0.55 - 48, z: -90, rot: Math.PI, paint: { body: 0xffffff, accent: 0x1a8f4a, tail: 0xffd000, stripe: 0xffd000 } },
+    { kind: "A321", x: LAYOUT.t1.x - LAYOUT.t1.w * 0.55 - 48, z: -55, rot: Math.PI, paint: { body: 0xffffff, accent: 0x1a8f4a, tail: 0xffd000, stripe: 0xffd000 } },
+    { kind: "A321", x: LAYOUT.t1.x - LAYOUT.t1.w * 0.55 - 48, z: 50, rot: Math.PI, paint: { body: 0xf7f9fc, accent: 0x2f6fb5, tail: 0xffffff } },
+  ];
+  for (const p0 of parked) {
+    const a = makeAirplane(p0.kind, p0.paint);
+    a.position.set(p0.x, 0, p0.z);
+    a.rotation.y = p0.rot;
+    a.traverse((o) => {
+      o.userData.pick = false;
+    });
+    scene.add(a);
+  }
 }
 
 export type World3D = {
@@ -535,11 +616,12 @@ export type World3D = {
 export function createWorld(canvas: HTMLCanvasElement): World3D {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc56b58);
-  scene.fog = new THREE.Fog(0xc56b58, 280, 820);
+  scene.fog = new THREE.Fog(0xc56b58, 520, 1600);
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 1, 2000);
-  camera.position.set(210, 168, 310);
-  camera.lookAt(-40, 0, 0);
+  const camera = new THREE.PerspectiveCamera(42, 1, 1, 2800);
+  // 开场对准空铁西侧：T2、交通中心和火车站都能看清列车
+  camera.position.set(70, 150, 340);
+  camera.lookAt(-220, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -555,30 +637,32 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
   sun.position.set(-180, 140, 80);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -280;
-  sun.shadow.camera.right = 280;
-  sun.shadow.camera.top = 280;
-  sun.shadow.camera.bottom = -280;
+  sun.shadow.camera.left = -420;
+  sun.shadow.camera.right = 420;
+  sun.shadow.camera.top = 420;
+  sun.shadow.camera.bottom = -420;
   scene.add(sun);
   const fill = new THREE.DirectionalLight(0x7ec8ff, 0.18);
   fill.position.set(160, 80, -40);
   scene.add(fill);
 
   addGround(scene);
-  addRunway(scene, LAYOUT.runwayWestX);
-  addRunway(scene, LAYOUT.runwayEastX);
+  addRunway(scene, LAYOUT.runwayWestX, "36L", "18R");
+  addRunway(scene, LAYOUT.runwayEastX, "36R", "18L");
+  addTaxiConnectors(scene);
   addTerminal(scene, LAYOUT.t1.x, LAYOUT.t1.z, LAYOUT.t1.w, LAYOUT.t1.d, "T1", 0xf0b48a);
   addTerminal(scene, LAYOUT.t2.x, LAYOUT.t2.z, LAYOUT.t2.w, LAYOUT.t2.d, "T2", 0xe8c9a0);
   addHub(scene);
   addStation(scene);
+  addParkedAircraft(scene);
 
   const east = LAYOUT.runwayEastX;
   const west = LAYOUT.runwayWestX;
   const north = -(LAYOUT.runwayHalfLen + 20);
   const south = LAYOUT.runwayHalfLen + 10;
-  const t1Gate = { x: LAYOUT.t1.x - LAYOUT.t1.w * 0.55 - 16, z: -28 };
-  const t2Gate = { x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 16, z: -20 };
-  const t2Push = { x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 16, z: 36 };
+  const t1Gate = { x: LAYOUT.t1.x - LAYOUT.t1.w * 0.55 - 48, z: -28 };
+  const t2Gate = { x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 48, z: -20 };
+  const t2Push = { x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 48, z: 36 };
   const trackX = LAYOUT.trackX;
 
   const p9c = makeAirplane("A321", {
@@ -697,12 +781,12 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
       },
       object: g15,
       duration: 16000,
-      delay: 1500,
+      delay: 800,
       loopGap: 7000,
       path: [
-        { x: trackX, y: 0.9, z: -210 },
-        { x: trackX, y: 0.9, z: -80 },
-        { x: trackX, y: 0.9, z: 8 },
+        { x: trackX, y: 0.9, z: -150 },
+        { x: trackX, y: 0.9, z: -40 },
+        { x: trackX, y: 0.9, z: 12 },
       ],
     },
     {
@@ -721,8 +805,8 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
       delay: 0,
       loopGap: 0,
       path: [
-        { x: LAYOUT.platformX, y: 0.9, z: -24 },
-        { x: LAYOUT.platformX, y: 0.9, z: -24 },
+        { x: LAYOUT.platformX, y: 0.9, z: 10 },
+        { x: LAYOUT.platformX, y: 0.9, z: 10 },
       ],
     },
   ];
@@ -734,15 +818,15 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
-  controls.target.set(-40, 4, 0);
-  controls.maxPolarAngle = Math.PI * 0.48;
-  controls.minDistance = 60;
-  controls.maxDistance = 520;
+  controls.target.set(-220, 4, 0);
   controls.maxPolarAngle = 1.35;
+  controls.minDistance = 36;
+  controls.maxDistance = 780;
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let followId: string | null = null;
+  const arrivedHold = new Set<string>();
   const stages = new Map<string, string>();
 
   const resize = () => {
@@ -784,7 +868,12 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
 
   const tick = (now: number) => {
     for (const clip of clips) {
-      const u = progressOf(clip, now);
+      let u = progressOf(clip, now);
+      if (clip.info.id === "G15") {
+        if (u >= 0.92) arrivedHold.add("G15");
+        if (followId === "G15" && arrivedHold.has("G15")) u = 1;
+        if (followId !== "G15") arrivedHold.delete("G15");
+      }
       const { pos, dir } = samplePath(clip.path, u);
       clip.object.position.copy(pos);
       const look = pos.clone().add(dir);
@@ -800,14 +889,18 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
         const behind = clip.object.position.clone();
         const back = new THREE.Vector3(0, 0, -1).applyQuaternion(clip.object.quaternion);
         if (clip.info.kind === "train") {
-          // 更靠东、略低，从开敞侧看车身，视线不穿过雨棚板
-          behind.add(back.multiplyScalar(56));
-          behind.x += 68;
-          behind.y = clip.object.position.y + 14;
+          // 从东侧看 G15，并把邻线停着的 G11 一起框进画面；停稳后不再跟着循环拉出站外
+          const other = clips.find((c) => c.info.id === "G11")?.object.position;
+          const mid = clip.object.position.clone();
+          if (other && clip.info.id === "G15") mid.lerp(other, 0.38);
+          behind.copy(mid);
+          behind.add(back.multiplyScalar(48));
+          behind.x += 62;
+          behind.y = mid.y + 15;
           camera.position.lerp(behind, 0.08);
-          const tgt = clip.object.position.clone();
-          tgt.y += 2.4;
-          tgt.x += 2;
+          const tgt = mid.clone();
+          tgt.y += 2.6;
+          tgt.x += 4;
           controls.target.lerp(tgt, 0.1);
         } else {
           behind.add(back.multiplyScalar(48));

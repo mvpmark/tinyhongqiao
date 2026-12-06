@@ -86,17 +86,20 @@ export type PathKey = {
  * transport hub + railway further west of T2. Units are stylized meters.
  */
 export const LAYOUT = {
-  runwayWestX: -28,
-  runwayEastX: 28,
-  runwayHalfLen: 210,
-  runwayWidth: 14,
-  t1: { x: 128, z: 0, w: 70, d: 150, h: 18 },
-  t2: { x: -128, z: 0, w: 78, d: 170, h: 22 },
-  hub: { x: -210, z: 18, w: 56, d: 70, h: 16 },
-  railway: { x: -262, z: 0, w: 28, d: 180, h: 12 },
-  trackX: -272,
-  platformX: -258,
-  box: { w: 620, d: 520, h: 8 },
+  // Stylized but closer to SHA: two N–S runways, T1 east of the east runway,
+  // T2 west of the west runway, then the transport hub and a larger Hongqiao railway station.
+  runwayWestX: -72,
+  runwayEastX: 72,
+  runwayHalfLen: 250,
+  runwayWidth: 18,
+  t1: { x: 178, z: 8, w: 88, d: 196, h: 16 },
+  t2: { x: -178, z: 0, w: 104, d: 236, h: 22 },
+  hub: { x: -286, z: 16, w: 74, d: 96, h: 16 },
+  railway: { x: -372, z: 0, w: 52, d: 280, h: 14 },
+  trackX: -388, // G15
+  platformX: -372, // G11, adjacent track
+  tracks: [-412, -400, -388, -372, -356, -340] as const,
+  box: { w: 980, d: 760, h: 8 },
 } as const;
 
 const FOLLOW_COLORS: Record<string, string> = {
