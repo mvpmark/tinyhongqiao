@@ -104,12 +104,13 @@ body { overflow: hidden; }
 }
 .chip {
   flex: 0 0 auto;
-  min-width: 148px;
+  min-width: 132px;
+  max-width: 168px;
   border: 1px solid var(--line);
-  background: rgba(10, 14, 26, 0.78);
+  background: rgba(10, 14, 26, 0.42);
   color: inherit;
-  border-radius: 16px;
-  padding: 12px 14px;
+  border-radius: 14px;
+  padding: 7px 11px 8px;
   text-align: left;
   cursor: pointer;
   font: inherit;
@@ -125,12 +126,13 @@ body { overflow: hidden; }
   color: var(--lilac); font-weight: 600;
 }
 .chip .fn {
-  margin-top: 6px;
-  font-size: 18px; font-weight: 750; letter-spacing: -0.02em;
+  margin-top: 2px;
+  font-size: 15px; font-weight: 750; letter-spacing: -0.02em;
 }
 .chip .route {
-  margin-top: 4px;
-  font-size: 11px; color: var(--muted); line-height: 1.35;
+  margin-top: 2px;
+  font-size: 10px; color: var(--muted); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 .share-card {
@@ -275,17 +277,21 @@ body { overflow: hidden; }
 
 @media (min-width: 900px) {
   .follows {
-    left: 18px; right: auto; bottom: 24px;
-    flex-direction: column;
-    width: min(260px, 28vw);
+    left: 18px; right: auto; bottom: 20px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    width: auto;
+    max-width: min(640px, calc(100vw - 420px));
     overflow: visible;
   }
   .follows .label {
     display: block;
+    flex: 1 0 100%;
     font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
     color: var(--muted); font-weight: 700; margin: 0 0 4px 4px;
   }
-  .chip { width: 100%; }
+  .chip { width: auto; }
   .share-card { left: 18px; bottom: 24px; }
   .sheet {
     left: auto; right: 18px; bottom: 18px;
