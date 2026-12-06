@@ -132,80 +132,73 @@ export function inferStage(
   return null;
 }
 
-function hash(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
 function placePlane(
-  flightNumber: string,
+  _flightNumber: string,
   terminal: Terminal,
   stage: Stage,
   _kind: FlightKind,
-  slot: number,
+  index: number,
 ): { x: number; y: number; heading: number } {
   const term = terminal === "T1" ? LAYOUT.t1 : LAYOUT.t2;
   const apronX = terminal === "T1" ? term.x - term.w * 0.55 : term.x + term.w * 0.55;
   const runwayX = terminal === "T1" ? LAYOUT.runwayEastX : LAYOUT.runwayWestX;
-  const h = hash(flightNumber + stage);
-  const jitterY = ((h % 17) - 8) * 7;
-  const lane = (h % 5) - 2;
+  const t1 = terminal === "T1";
+  const col = index % 2;
+  const row = Math.floor(index / 2);
 
   switch (stage) {
     case "进近": {
-      // North approach over eastern/western approach path
-      const side = terminal === "T1" ? 1 : -1;
+      const side = t1 ? 1 : -1;
       return {
-        x: runwayX + side * 8,
-        y: -LAYOUT.runwayHalfLen - 40 - (slot % 4) * 28,
-        heading: Math.PI / 2, // nose south
+        x: runwayX + side * (16 + index * 4),
+        y: -LAYOUT.runwayHalfLen - 52 - index * 58,
+        heading: Math.PI / 2,
       };
     }
     case "着陆滑跑":
       return {
-        x: runwayX + lane * 2,
-        y: -80 + (slot % 5) * 28 + jitterY * 0.2,
+        x: runwayX + (t1 ? 3 : -3),
+        y: -LAYOUT.runwayHalfLen + 24 + index * 44,
         heading: Math.PI / 2,
       };
     case "脱离":
       return {
-        x: (runwayX + apronX) * 0.55,
-        y: -40 + (slot % 6) * 22 + jitterY * 0.15,
-        heading: terminal === "T1" ? 0.3 : Math.PI - 0.3,
+        x: (runwayX * 0.65 + apronX * 0.35) + (t1 ? 14 : -14) * index,
+        y: -50 + index * 30,
+        heading: t1 ? 0.3 : Math.PI - 0.3,
       };
     case "滑行":
       return {
-        x: (runwayX + apronX) * 0.75,
-        y: -20 + (slot % 7) * 20 + jitterY * 0.2,
-        heading: terminal === "T1" ? 0.15 : Math.PI - 0.15,
+        x: (runwayX * 0.4 + apronX * 0.6) + (t1 ? -10 : 10) * col,
+        y: -20 + index * 28,
+        heading: t1 ? 0.15 : Math.PI - 0.15,
       };
     case "靠桥":
       return {
-        x: apronX + (terminal === "T1" ? -6 : 6) + lane * 3,
-        y: -term.h * 0.32 + (slot % 8) * (term.h * 0.08) + jitterY * 0.1,
-        heading: terminal === "T1" ? Math.PI : 0,
+        x: apronX + (t1 ? -10 - col * 16 : 10 + col * 16),
+        y: -term.h * 0.38 + row * 26,
+        heading: t1 ? Math.PI : 0,
       };
     case "停场":
       return {
-        x: apronX + (terminal === "T1" ? 14 : -14) + lane * 4,
-        y: -term.h * 0.28 + (slot % 9) * (term.h * 0.07),
-        heading: terminal === "T1" ? Math.PI * 0.85 : 0.2,
+        x: apronX + (t1 ? 16 + col * 14 : -16 - col * 14),
+        y: -term.h * 0.3 + row * 24,
+        heading: t1 ? Math.PI * 0.85 : 0.2,
       };
     case "推出":
       return {
-        x: apronX + (terminal === "T1" ? -18 : 18),
-        y: -10 + (slot % 5) * 18,
-        heading: terminal === "T1" ? Math.PI + 0.4 : -0.4,
+        x: apronX + (t1 ? -22 : 22) + col * 8,
+        y: 40 + index * 28,
+        heading: t1 ? Math.PI + 0.4 : -0.4,
       };
     case "起飞":
       return {
-        x: runwayX + lane * 2,
-        y: 40 + (slot % 4) * 30,
+        x: runwayX + (t1 ? 3 : -3),
+        y: 36 + index * 48,
         heading: Math.PI / 2,
       };
     default:
-      return { x: apronX, y: jitterY, heading: 0 };
+      return { x: apronX, y: index * 20, heading: 0 };
   }
 }
 
@@ -225,7 +218,29 @@ export function buildPlanes(opts: {
   const followNums = new Set(follow.map((f) => f.flightNumber));
   const planes: Plane[] = [];
   const used = new Set<string>();
-  let slot = 0;
+  const stageIndex = new Map<string, number>();
+
+  const nextIndex = (stage: Stage, terminal: Terminal) => {
+    const key = `${stage}/${terminal}`;
+    const i = stageIndex.get(key) ?? 0;
+    stageIndex.set(key, i + 1);
+    return i;
+  };
+
+  // Per-terminal caps so the table reads as a layout, not a pile.
+  const CAP: Record<Stage, number> = {
+    进近: 3,
+    着陆滑跑: 1,
+    脱离: 2,
+    滑行: 2,
+    靠桥: 5,
+    停场: 3,
+    推出: 2,
+    起飞: 2,
+  };
+
+  const countAt = (stage: Stage, terminal: Terminal) =>
+    planes.filter((p) => p.stage === stage && p.terminal === terminal).length;
 
   const pushFromBoard = (f: BoardFlight, kind: FlightKind) => {
     if (used.has(f.flightNumber)) return;
@@ -237,12 +252,9 @@ export function buildPlanes(opts: {
       kind === "arrival" ? f.arrActHour : f.depActHour,
     );
     if (!stage) return;
-    // Keep sand-table light: skip most idle 计划 parked
-    if (stage === "停场" && !followNums.has(f.flightNumber) && planes.filter((p) => p.stage === "停场").length >= 6) {
-      return;
-    }
+    if (!followNums.has(f.flightNumber) && countAt(stage, terminal) >= CAP[stage]) return;
     used.add(f.flightNumber);
-    const pos = placePlane(f.flightNumber, terminal, stage, kind, slot++);
+    const pos = placePlane(f.flightNumber, terminal, stage, kind, nextIndex(stage, terminal));
     planes.push({
       id: `${kind}-${f.flightNumber}`,
       flightNumber: f.flightNumber,
@@ -252,7 +264,7 @@ export function buildPlanes(opts: {
       from: f.departure,
       to: f.arrival,
       status: f.flightStatus,
-      followable: followNums.has(f.flightNumber) || stage === "进近" || stage === "着陆滑跑" || stage === "靠桥" || stage === "推出",
+      followable: followNums.has(f.flightNumber),
       ...pos,
       color: FOLLOW_COLORS[f.flightNumber] || (terminal === "T1" ? "#7ec8ff" : "#5ef2c4"),
     });
@@ -275,7 +287,7 @@ export function buildPlanes(opts: {
         kind === "arrival" ? board?.arrActHour : board?.depActHour,
       ) || (kind === "arrival" ? "靠桥" : "推出");
     used.add(fp.flightNumber);
-    const pos = placePlane(fp.flightNumber, terminal, stage, kind, slot++);
+    const pos = placePlane(fp.flightNumber, terminal, stage, kind, nextIndex(stage, terminal));
     planes.push({
       id: `follow-${fp.flightNumber}`,
       flightNumber: fp.flightNumber,
@@ -300,9 +312,8 @@ export function buildPlanes(opts: {
     if (/登机|延误|起飞/.test(f.flightStatus || "")) pushFromBoard(f, "departure");
   }
 
-  // Cap ambient planes for mobile perf; always keep followables
   const followable = planes.filter((p) => p.followable);
-  const ambient = planes.filter((p) => !p.followable).slice(0, 18);
+  const ambient = planes.filter((p) => !p.followable).slice(0, 16);
   return [...followable, ...ambient];
 }
 

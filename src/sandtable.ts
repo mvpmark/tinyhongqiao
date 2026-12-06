@@ -8,7 +8,7 @@ export type FollowFocus = {
   startedAt: number;
 };
 
-const DEFAULT_CAM: Camera = { x: -36, y: 8, zoom: 1 };
+const DEFAULT_CAM: Camera = { x: -36, y: 8, zoom: 0.92 };
 
 export function createCamera(): Camera {
   return { ...DEFAULT_CAM };
@@ -114,7 +114,13 @@ function drawGlassTerminal(
   ctx.fillText(label, left + 12, top + 22);
 }
 
-function drawPlaneIcon(ctx: CanvasRenderingContext2D, p: Plane, highlight: boolean, t: number) {
+function drawPlaneIcon(
+  ctx: CanvasRenderingContext2D,
+  p: Plane,
+  highlight: boolean,
+  t: number,
+  named = false,
+) {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(p.heading);
@@ -155,17 +161,19 @@ function drawPlaneIcon(ctx: CanvasRenderingContext2D, p: Plane, highlight: boole
   ctx.fill();
   ctx.restore();
 
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.fillStyle = highlight ? "#eef6ff" : "rgba(200,214,240,0.82)";
-  ctx.font = highlight ? "700 11px Syne, sans-serif" : "10px Syne, sans-serif";
-  ctx.fillText(p.flightNumber, p.x, p.y - 14);
-  if (highlight) {
-    ctx.fillStyle = "rgba(94,242,196,0.92)";
-    ctx.font = "9px Syne, sans-serif";
-    ctx.fillText(p.stage, p.x, p.y + 18);
+  if (highlight || named) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = highlight ? "#fff4e8" : "rgba(248,230,214,0.72)";
+    ctx.font = highlight ? "700 11px Syne, sans-serif" : "10px Syne, sans-serif";
+    ctx.fillText(p.flightNumber, p.x, p.y - 14);
+    if (highlight) {
+      ctx.fillStyle = "rgba(255,176,138,0.92)";
+      ctx.font = "9px Syne, sans-serif";
+      ctx.fillText(p.stage, p.x, p.y + 18);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function worldFromScreen(
@@ -337,8 +345,8 @@ export function drawSandTable(opts: {
     return ah - bh;
   });
   for (const p of ordered) {
-    const hl = p.id === hoverId || p.id === focus?.plane.id || p.followable;
-    drawPlaneIcon(ctx, p, hl && (p.followable || p.id === hoverId || p.id === focus?.plane.id), now);
+    const active = p.id === hoverId || p.id === focus?.plane.id;
+    drawPlaneIcon(ctx, p, active, now, p.followable && !active);
   }
 
   ctx.restore();

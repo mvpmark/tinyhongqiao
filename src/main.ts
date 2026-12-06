@@ -34,7 +34,7 @@ app.innerHTML = `
       <div class="sub" id="meta">载入快照…</div>
     </div>
   </div>
-  <div id="hint" class="hint">点进近 / 靠桥飞机，或下滑「跟一班」</div>
+  <div id="hint" class="hint">先点左下角「跟一班」，镜头会跟着飞到廊桥，再收到交通中心</div>
   <div class="follows" id="follows"></div>
   <div id="share-card" class="share-card hidden" hidden></div>
   <div id="backdrop" class="backdrop" hidden></div>
@@ -89,8 +89,7 @@ async function load() {
   renderFollows();
   renderSide();
 
-  const first = planes.find((p) => p.followable && p.kind === "arrival") || planes.find((p) => p.followable);
-  if (first) cam = { x: first.x * 0.3, y: first.y * 0.15, zoom: 1.06 };
+  // Start on the whole field so the layout is readable; follow starts when a chip or plane is tapped.
   if (!started) {
     started = true;
     loop();
