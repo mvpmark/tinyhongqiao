@@ -1,0 +1,171 @@
+{
+  "getAirportWeatherBriefing": {
+    "description": "聚合查询机场实时天气、通用机场天气、METAR/TAF 等机场报文、特殊天气、台风闪电和机场天气预报，\n用于评估天气对机场运行的潜在影响。\n\n适用场景：\n- 用户询问某机场当前天气、能见度、风况或天气现象\n- 用户询问雷雨、大风、低能见度、台风或闪电是否可能影响航班\n- 用户需要查看机场报文、特殊天气和天气预报的有效时段\n- 用户需要结合天气事实和数据更新时间做出保守的运行影响判断\n\n调用规则：\n1. airportCode 必填，只使用机场三字码，例如 PEK、SHA；用户提供城市名称时先调用 searchAirport 完成机场标准化。\n2. date 可选，格式为 yyyy-MM-dd；不传时默认查询当天。\n3. 本工具只查询机场天气和天气影响，不会自动查询某个具体航班的动态。\n\n返回数据：\n- latestWeather：机场最新一条天气观测\n- genericWeather：指定日期的通用机场天气\n- airportReports：机场报文数据，包括可用的 METAR、TAF 等信息\n- specialWeather：特殊天气信息\n- typhoonLightning：台风和",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "airportCode": {
+          "type": "string",
+          "description": "机场三字码，例如 PEK"
+        },
+        "date": {
+          "type": "string",
+          "description": "查询日期，格式 yyyy-MM-dd；不传时默认为今天"
+        }
+      },
+      "required": [
+        "airportCode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "getFlightStatus": {
+    "description": " 融合查询航班列表和航班详情，返回一个或多个航班的完整动态详情列表。\n\n                                                                           本工具首先根据航班号和日期，或根据起降地与日期查询候选航班列表；然后使用每个候选航班的航班号、日期、起飞机场和到达机场四要素查询航班详情，并将详情补充到列表结果中。\n\n                                                                           适用场景：\n                                                                           - 用户输入航班号查询航班动态或航班详情\n                                                                           - 用户需要查询航班完整动态和详情\n                                   ",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "fnum": {
+          "type": "string",
+          "description": "航班号"
+        },
+        "date": {
+          "type": "string",
+          "description": "查询日期(格式:yyyy-MM-dd)"
+        },
+        "dep": {
+          "type": "string",
+          "description": "出发机场三字码；多个机场使用英文逗号分隔且不包含空格，例如 PEK,PKX"
+        },
+        "arr": {
+          "type": "string",
+          "description": "到达机场三字码；多个机场使用英文逗号分隔且不包含空格，例如 PVG,SHA"
+        }
+      },
+      "required": [
+        "date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "getFlightByAircraftNumber": {
+    "description": " 根据飞机编号、飞机注册号或机号查询指定日期该飞机执飞的航班。\n\n  适用场景：\n  - 用户提供飞机编号、飞机注册号、机号查询航班\n  - 查询某架飞机今天或指定日期飞了哪些航班\n\n  调用规则：\n  - aircraftNumber 必填，例如 B1234\n  - date 可选，格式 yyyy-MM-dd；不传时默认今天。历史日期不受限制，未来日期仅支持今天起两天内（最晚今天+2天）\n\n  不要用于：\n  - 航班号查询。用户输入 MU5330、CA1234 这类航班号时应使用 getFlightStatus\n",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "aircraftNumber": {
+          "type": "string",
+          "description": "飞机编号/飞机注册号/机号"
+        },
+        "date": {
+          "type": "string",
+          "description": "查询日期(格式:yyyy-MM-dd)；历史日期不限，未来日期仅支持今天起两天内"
+        }
+      },
+      "required": [
+        "aircraftNumber"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "getFlightByPaintName": {
+    "description": "根据彩绘机名称查询该彩绘机执行的航班列表。\n\n适用场景：\n- 用户询问某个彩绘机名称（例如“熊猫彩绘机”）执行了哪些航班\n- 一个彩绘机名称可能对应多架飞机，工具会匹配所有相关飞机编号并合并航班结果\n\n调用规则：\n- flightDesc 必填，支持输入完整名称或名称关键字，工具会进行名称归一化和模糊匹配\n- date 可选，格式 yyyy-MM-dd；不传时默认今天\n- 彩绘机行程目前仅支持查询今天起未来两天内的数据；历史日期不受该限制\n\n\n不要用于：\n- 已知飞机编号查询，使用 getFlightByAircraftNumber\n- 航班号查询，使用 getFlightStatus\n",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "flightDesc": {
+          "type": "string",
+          "description": "彩绘机名称或名称关键字，例如熊猫、熊猫彩绘机"
+        },
+        "date": {
+          "type": "string",
+          "description": "查询日期(格式:yyyy-MM-dd)；历史日期不限，未来日期仅支持今天起两天内"
+        }
+      },
+      "required": [
+        "flightDesc"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "getFlightTrackLine": {
+    "description": "查询一个或多个航班的飞行轨迹线坐标数据。\n\n适用场景：\n- 用户需要查询航班飞行轨迹、航路点、轨迹线\n- 地图组件需要绘制航班轨迹\n- 一次查询多个航班四要素对应的轨迹坐标\n\n调用规则：\n- flightStr 必填\n- 格式必须为：航班号_出发机场三字码_到达机场三字码_日期_轨迹类型\n- 轨迹类型：0=航班，1=火车\n- 日期格式必须为 yyyy-MM-dd\n- 多个航班四要素使用英文分号 ; 分隔\n- 示例：HO1046_CAN_SHA_2023-06-27_0;MU5099_SHA_PEK_2023-06-27_0\n\n返回数据：\n- 每个 items 元素包含 flightKey、fnum、dep、arr、date 和 coordinates\n- flightKey 为航班四要素，coordinates 为经纬度坐标串，坐标点之间用英文分号分隔\n\n不要用于：\n- 用户只给航班号但缺少 dep / arr / date 的场景。此时应先使用 getFlightStatus 获取航班四要素\n",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "flightStr": {
+          "type": "string",
+          "description": "航班四要素字符串,多个以英文分号分隔,如HO1046_CAN_SHA_2023-06-27_0;MU5099_SHA_PEK_2023-06-27_0"
+        }
+      },
+      "required": [
+        "flightStr"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "getAirportInfoByCode": {
+    "description": "       查询指定机场的服务相关信息。\n        适用场景：\n        - 用户询问某个机场的基础信息、机场电话、失物招领电话、机场交通、机场服务、乘机流程、机场餐饮、机场点评等\n        - 用户已经明确给出机场三字码，例如 PEK、SHA、PVG、HFE\n        - 需要返回机场服务内容树、服务正文 Markdown、联系电话和地面交通信息\n        调用规则：\n        - code 必填，机场 IATA 三字码\n        - 如果用户只提供机场名或城市名且没有三字码，优先使用 searchAirport 获取三字码后再调用本工具\n        返回数据：\n        - baseInfo：机场基础信息，包含 iata、icao、经纬度、跑道数量、国家代码、时区偏移、机场中英文名、城市代码和航站楼经纬度\n        - telList：机场联系电话列表，包含电话归属说明和电话号码\n        - traffic：机场地面交通信息；trafficMode 不包含地铁(code=2)，trafficDetail 按交通方式",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "机场三字码，例如 PEK"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "getAirportFlightBoard": {
+    "description": "查询单个机场的实时航班大屏列表，包括出港或进港航班及各航班状态。\n\n适用场景：\n- 用户查询某个机场有哪些出发航班或到达航班\n- 用户查询某个机场大屏、航班列表、延误航班列表\n- 用户询问“首都机场有哪些航班延误了”“浦东机场出发的航班”“合肥机场到达的航班状态”\n\n调用规则：\n- local 必填，城市或机场；优先使用机场三字码，指定具体机场时使用机场代码\n- out 可选，0 表示从该机场出发的航班，1 表示到达该机场的航班\n\n返回数据：\n- flightNumber、departure、arrival、flightStatus、delayData、departureCode、arrivalCode、depTerminal、arrTerminal、depDate、arrDate、depPlanHour、depActHour、arrPlanHour、arrActHour、airlineCode\n\n不要用于：\n- 查询机场整体准点率、延误概况、取消数量、异常航班分布；这些场景使用 getAirportOperationOverview\n",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "local": {
+          "type": "string",
+          "description": "机场(需指定具体机场时使用机场代码如PEK)"
+        },
+        "out": {
+          "type": "string",
+          "enum": [
+            "0",
+            "1"
+          ],
+          "description": "航班方向: 0表示从该机场出发的航班, 1表示到达该机场的航班"
+        }
+      },
+      "required": [
+        "local"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "getAirportOperationOverview": {
+    "description": "查询指定机场的整体、出港或进港航班运行概况。\n\n适用场景：\n- 用户询问某个机场当前运行是否正常\n- 查询机场整体准点率、延误、取消、异常航班情况\n- 查询机场已执行、待执行、准备中航班数量\n- 查询机场不正常航班分布，如延误、备降、返航\n- 查询机场航司 TOP8 运行排名\n\n调用规则：\n- local 必填，机场或城市；优先使用机场三字码，如 HFE、PEK、PVG、SHA\n- out 可选，0 表示出港，1 表示进港，2 表示同时查询进出港\n- 用户只提到机场 + “运行情况 / 正常吗 / 延误多吗 / 航班情况”时，优先使用 out=2 查询整体概况\n- 用户提到“出港、起飞、从某机场出发、离港”时，使用 out=0\n- 用户提到“进港、到达、飞抵某机场、落地”时，使用 out=1\n\n返回数据：\n- 航班状态概览：准点率、延误描述、取消数、已执行数、待执行数、准备中数、异常数\n- 已执行航班趋势：计划航班数、实际执行航班数、当前小时刻度\n- 不正常航班分布：延误、备降、返航及占比\n- 航司 TOP8 排名：航司名称、计划总数、已执行、异常、准备中、取消数\n\n不要用于：\n- 查",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "local": {
+          "type": "string",
+          "description": "城市或机场(优先使用城市代码如BJS,需指定具体机场时使用机场代码如PEK)"
+        },
+        "out": {
+          "type": "string",
+          "enum": [
+            "0",
+            "1",
+            "2"
+          ],
+          "description": "航班方向: 0表示从该机场出发的航班, 1表示到达该机场的航班，2同时查询进出港"
+        }
+      },
+      "required": [
+        "local"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

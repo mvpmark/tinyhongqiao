@@ -1,0 +1,172 @@
+{
+  "capturedAt": "2026-12-06T16:53:15+08:00",
+  "airport": "SHA",
+  "zone": "Asia/Shanghai",
+  "calls": [
+    {
+      "tool": "getAirportWeatherBriefing",
+      "ok": true,
+      "file": "weather.json",
+      "arguments": {
+        "airportCode": "SHA"
+      },
+      "reused": true
+    },
+    {
+      "tool": "getAirportOperationOverview",
+      "ok": true,
+      "file": "overview.json",
+      "arguments": {
+        "local": "SHA",
+        "out": "2"
+      }
+    },
+    {
+      "tool": "getAirportFlightBoard",
+      "ok": true,
+      "file": "board-departures.json",
+      "arguments": {
+        "local": "SHA",
+        "out": "0"
+      }
+    },
+    {
+      "tool": "getAirportFlightBoard",
+      "ok": true,
+      "file": "board-arrivals.json",
+      "arguments": {
+        "local": "SHA",
+        "out": "1"
+      }
+    },
+    {
+      "tool": "getFlightStatus",
+      "ok": true,
+      "file": "follow-1-9C8882-status.json",
+      "arguments": {
+        "date": "2026-12-06",
+        "fnum": "9C8882",
+        "dep": "SZX",
+        "arr": "SHA"
+      }
+    },
+    {
+      "tool": "getFlightTrackLine",
+      "ok": true,
+      "file": "follow-1-9C8882-track.json",
+      "arguments": {
+        "flightStr": "9C8882_SZX_SHA_2026-12-06_0"
+      }
+    },
+    {
+      "tool": "getFlightStatus",
+      "ok": true,
+      "file": "follow-2-MU5142-status.json",
+      "arguments": {
+        "date": "2026-12-06",
+        "fnum": "MU5142",
+        "dep": "TSN",
+        "arr": "SHA"
+      }
+    },
+    {
+      "tool": "getFlightTrackLine",
+      "ok": true,
+      "file": "follow-2-MU5142-track.json",
+      "arguments": {
+        "flightStr": "MU5142_TSN_SHA_2026-12-06_0"
+      }
+    },
+    {
+      "tool": "getFlightStatus",
+      "ok": true,
+      "file": "follow-3-MU2160-status.json",
+      "arguments": {
+        "date": "2026-12-06",
+        "fnum": "MU2160",
+        "dep": "SHA",
+        "arr": "XIY"
+      }
+    },
+    {
+      "tool": "getFlightTrackLine",
+      "ok": true,
+      "file": "follow-3-MU2160-track.json",
+      "arguments": {
+        "flightStr": "MU2160_SHA_XIY_2026-12-06_0"
+      }
+    }
+  ],
+  "departures": {
+    "count": 100,
+    "terminals": {
+      "T2": 84,
+      "T1": 16
+    },
+    "statuses": {
+      "登机结束": 9,
+      "延误预警": 3,
+      "催促登机": 7,
+      "正在登机": 5,
+      "计划": 72,
+      "提前取消": 4
+    }
+  },
+  "arrivals": {
+    "count": 100,
+    "terminals": {
+      "T2": 84,
+      "T1": 16
+    },
+    "statuses": {
+      "到达": 12,
+      "取消": 1,
+      "起飞": 35,
+      "登机结束": 17,
+      "正在登机": 13,
+      "提前取消": 1,
+      "计划": 19,
+      "催促登机": 1,
+      "延误预警": 1
+    }
+  },
+  "followPicks": [
+    {
+      "kind": "arrival",
+      "terminal": "T1",
+      "flightNumber": "9C8882",
+      "from": "深圳宝安",
+      "to": "上海虹桥",
+      "status": "到达",
+      "depTerminal": "T3",
+      "arrTerminal": "T1",
+      "statusOk": true,
+      "trackOk": true
+    },
+    {
+      "kind": "arrival",
+      "terminal": "T2",
+      "flightNumber": "MU5142",
+      "from": "天津滨海",
+      "to": "上海虹桥",
+      "status": "到达",
+      "depTerminal": "T2",
+      "arrTerminal": "T2",
+      "statusOk": true,
+      "trackOk": true
+    },
+    {
+      "kind": "departure",
+      "terminal": "T2",
+      "flightNumber": "MU2160",
+      "from": "上海虹桥",
+      "to": "西安咸阳",
+      "status": "登机结束",
+      "depTerminal": "T2",
+      "arrTerminal": "T5",
+      "statusOk": true,
+      "trackOk": true
+    }
+  ],
+  "mcpCalls": 9
+}

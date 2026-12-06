@@ -1,0 +1,15 @@
+{
+  "name": "tinyhongqiao",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && rm -rf dist/snapshots && cp -R snapshots dist/snapshots",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}

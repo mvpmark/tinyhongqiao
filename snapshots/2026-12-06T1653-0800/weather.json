@@ -1,0 +1,206 @@
+{
+  "capturedAt": "2026-12-06T16:53:15+08:00",
+  "airport": "SHA",
+  "source": "variflight-mcp",
+  "tool": "getAirportWeatherBriefing",
+  "ok": true,
+  "arguments": {
+    "airportCode": "SHA"
+  },
+  "data": {
+    "kind": "entity",
+    "item": {
+      "airportCode": "SHA",
+      "latestWeather": {
+        "total": 1,
+        "rows": [
+          {
+            "wcode3": "sha",
+            "wcode4": "ZSSS",
+            "wcity": "上海虹桥",
+            "wreporttime": "2026-12-06T08:30:00.000+00:00",
+            "wspidertime": "2026-12-06T08:32:53.000+00:00",
+            "wtype": "晴天",
+            "wob": "METAR ZSSS 060830Z 06003MPS 020V090 CAVOK 25/19 Q1008 NOSIG=",
+            "wvisib": "9999",
+            "wwind": 3,
+            "wwinddirection": "060",
+            "wwindunit": "米/秒",
+            "wtemperature": "25"
+          }
+        ]
+      },
+      "genericWeather": {
+        "date": "2026-12-06",
+        "icon": "weather/qingtian",
+        "quality": "良",
+        "high": "26℃",
+        "low": "16℃",
+        "temper": "25℃",
+        "seefar": "9999m",
+        "seefar_tips": "优",
+        "desc": "晴天",
+        "wind": "3 m/s",
+        "pm25": "38"
+      },
+      "airportReports": {
+        "reports": [
+          {
+            "type": "taf",
+            "origin": "TAF ZSSS 060313Z 0606/0712 04004MPS 6000 BKN030 TX30/0606Z TX20/0706Z TN15/0712Z TEMPO 0609/0612 35008G13MPS TSRA BKN015 FEW030CB TEMPO 0623/0702 TSRA BKN009 FEW030CB BECMG 0704/0705 33005MPS",
+            "reportDateTime": "2026-12-06 11:13:00",
+            "validTime": {
+              "start": {
+                "date": "12/06",
+                "time": "14:00"
+              },
+              "end": {
+                "date": "12/07",
+                "time": "20:00"
+              }
+            },
+            "wind": {
+              "speed": "4 m/s"
+            },
+            "visibility": {
+              "seeFar": "6000m"
+            }
+          },
+          {
+            "type": "taf",
+            "origin": "TAF ZSSS 060313Z 0606/0712 04004MPS 6000 BKN030 TX30/0606Z TX20/0706Z TN15/0712Z TEMPO 0609/0612 35008G13MPS TSRA BKN015 FEW030CB TEMPO 0623/0702 TSRA BKN009 FEW030CB BECMG 0704/0705 33005MPS",
+            "validTime": {
+              "start": {
+                "time": "12:00"
+              }
+            },
+            "wind": {
+              "speed": "5 m/s"
+            }
+          },
+          {
+            "type": "taf",
+            "origin": "TAF ZSSS 060313Z 0606/0712 04004MPS 6000 BKN030 TX30/0606Z TX20/0706Z TN15/0712Z TEMPO 0609/0612 35008G13MPS TSRA BKN015 FEW030CB TEMPO 0623/0702 TSRA BKN009 FEW030CB BECMG 0704/0705 33005MPS",
+            "validTime": {
+              "start": {
+                "time": "7:00"
+              }
+            },
+            "wind": {
+              "speed": "4 m/s"
+            }
+          },
+          {
+            "type": "taf",
+            "origin": "TAF ZSSS 060313Z 0606/0712 04004MPS 6000 BKN030 TX30/0606Z TX20/0706Z TN15/0712Z TEMPO 0609/0612 35008G13MPS TSRA BKN015 FEW030CB TEMPO 0623/0702 TSRA BKN009 FEW030CB BECMG 0704/0705 33005MPS",
+            "validTime": {
+              "start": {
+                "time": "17:00"
+              }
+            },
+            "wind": {
+              "speed": "8 m/s"
+            }
+          },
+          {
+            "type": "metar",
+            "origin": "METAR ZSSS 060830Z 06003MPS 020V090 CAVOK 25/19 Q1008 NOSIG",
+            "reportDateTime": "2026-12-06 16:30:00",
+            "validTime": {
+              "start": {
+                "time": "16:30"
+              }
+            },
+            "wind": {
+              "speed": "3 m/s"
+            },
+            "visibility": {
+              "seeFar": "9999m"
+            }
+          },
+          {
+            "type": "metar",
+            "origin": "METAR ZSSS 060800Z 09004MPS CAVOK 26/19 Q1007 NOSIG",
+            "reportDateTime": "2026-12-06 16:00:00",
+            "validTime": {
+              "start": {
+                "time": "16:00"
+              }
+            },
+            "wind": {
+              "speed": "4 m/s"
+            },
+            "visibility": {
+              "seeFar": "9999m"
+            }
+          },
+          {
+            "type": "metar",
+            "origin": "METAR ZSSS 060730Z 09003MPS CAVOK 27/19 Q1007 NOSIG",
+            "reportDateTime": "2026-12-06 15:30:00",
+            "validTime": {
+              "start": {
+                "time": "15:30"
+              }
+            },
+            "wind": {
+              "speed": "3 m/s"
+            },
+            "visibility": {
+              "seeFar": "9999m"
+            }
+          },
+          {
+            "type": "metar",
+            "origin": "METAR ZSSS 060700Z 08004MPS 050V110 CAVOK 27/19 Q1007 NOSIG",
+            "reportDateTime": "2026-12-06 15:00:00",
+            "validTime": {
+              "start": {
+                "time": "15:00"
+              }
+            },
+            "wind": {
+              "speed": "4 m/s"
+            },
+            "visibility": {
+              "seeFar": "9999m"
+            }
+          }
+        ]
+      },
+      "specialWeather": [],
+      "airportForecast": {
+        "desc": "晴天",
+        "high": "26℃",
+        "low": "16℃",
+        "wind": "3 m/s",
+        "quality": "良",
+        "seefar_tips": "优",
+        "pm25": "38"
+      },
+      "weatherFact": "晴天",
+      "impactLevel": "high",
+      "impactPeriod": {
+        "start": {
+          "date": "12/06",
+          "time": "14:00"
+        },
+        "end": {
+          "date": "12/07",
+          "time": "20:00"
+        }
+      },
+      "updatedAt": "2026-12-06 11:13:00",
+      "flightDelayConfirmed": false,
+      "dataCompleteness": {
+        "latestWeather": true,
+        "genericWeather": true,
+        "airportReports": true,
+        "specialWeather": true,
+        "typhoonLightning": false,
+        "airportForecast": true
+      }
+    }
+  },
+  "error": null
+}

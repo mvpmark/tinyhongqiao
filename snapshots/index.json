@@ -1,0 +1,82 @@
+{
+  "batches": [
+    {
+      "id": "2026-12-06T1653-0800",
+      "capturedAt": "2026-12-06T16:53:15+08:00",
+      "path": "snapshots/2026-12-06T1653-0800",
+      "departures": {
+        "count": 100,
+        "terminals": {
+          "T2": 84,
+          "T1": 16
+        },
+        "statuses": {
+          "登机结束": 9,
+          "延误预警": 3,
+          "催促登机": 7,
+          "正在登机": 5,
+          "计划": 72,
+          "提前取消": 4
+        }
+      },
+      "arrivals": {
+        "count": 100,
+        "terminals": {
+          "T2": 84,
+          "T1": 16
+        },
+        "statuses": {
+          "到达": 12,
+          "取消": 1,
+          "起飞": 35,
+          "登机结束": 17,
+          "正在登机": 13,
+          "提前取消": 1,
+          "计划": 19,
+          "催促登机": 1,
+          "延误预警": 1
+        }
+      },
+      "followPicks": [
+        {
+          "kind": "arrival",
+          "terminal": "T1",
+          "flightNumber": "9C8882",
+          "from": "深圳宝安",
+          "to": "上海虹桥",
+          "status": "到达",
+          "depTerminal": "T3",
+          "arrTerminal": "T1",
+          "statusOk": true,
+          "trackOk": true
+        },
+        {
+          "kind": "arrival",
+          "terminal": "T2",
+          "flightNumber": "MU5142",
+          "from": "天津滨海",
+          "to": "上海虹桥",
+          "status": "到达",
+          "depTerminal": "T2",
+          "arrTerminal": "T2",
+          "statusOk": true,
+          "trackOk": true
+        },
+        {
+          "kind": "departure",
+          "terminal": "T2",
+          "flightNumber": "MU2160",
+          "from": "上海虹桥",
+          "to": "西安咸阳",
+          "status": "登机结束",
+          "depTerminal": "T2",
+          "arrTerminal": "T5",
+          "statusOk": true,
+          "trackOk": true
+        }
+      ],
+      "mcpCalls": 9
+    }
+  ],
+  "latest": "2026-12-06T1653-0800"
+}

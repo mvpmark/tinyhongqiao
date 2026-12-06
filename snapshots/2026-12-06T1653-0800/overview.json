@@ -1,0 +1,183 @@
+{
+  "capturedAt": "2026-12-06T16:53:15+08:00",
+  "airport": "SHA",
+  "source": "variflight-mcp",
+  "tool": "getAirportOperationOverview",
+  "ok": true,
+  "arguments": {
+    "local": "SHA",
+    "out": "2"
+  },
+  "data": {
+    "kind": "entity",
+    "item": {
+      "airportCode": "SHA",
+      "airportName": "上海虹桥",
+      "direction": 2,
+      "statusInfo": {
+        "abnormalNum": 7,
+        "pendingNum": 324,
+        "delayDesc": "流量正常",
+        "executeNum": 453,
+        "readyNum": 317,
+        "onTimeRate": "94",
+        "cancelNum": 4,
+        "pendingPercent": 41,
+        "cancelPercent": 1,
+        "executePercent": 58
+      },
+      "abnormalDelayChart": {
+        "onTimePercent": 96,
+        "data": [
+          {
+            "color": "#FFBB34",
+            "num": 7,
+            "name": "30min-1h",
+            "title": "延误"
+          },
+          {
+            "color": "#E5ECF0",
+            "num": 0,
+            "name": "1h-2h",
+            "title": "延误"
+          },
+          {
+            "color": "#E5ECF0",
+            "num": 0,
+            "name": "2h-4h+",
+            "title": "延误"
+          },
+          {
+            "color": "#E5ECF0",
+            "num": 0,
+            "name": "备降"
+          },
+          {
+            "color": "#E5ECF0",
+            "num": 0,
+            "name": "返航"
+          }
+        ],
+        "returnNum": 0,
+        "delayNum": 20,
+        "returnPercent": 0,
+        "delayPercent": 4,
+        "title": "不正常航班",
+        "divertedNum": 0,
+        "divertedPercent": 0,
+        "onTimeNum": 433
+      },
+      "airlineTopChart": {
+        "data": [
+          {
+            "abnormalNum": 1,
+            "totalNum": 319,
+            "name": "东方航空",
+            "readyNum": 77,
+            "actNum": 173,
+            "cancelNum": 0
+          },
+          {
+            "abnormalNum": 0,
+            "totalNum": 99,
+            "name": "上海航空",
+            "readyNum": 26,
+            "actNum": 49,
+            "cancelNum": 0
+          },
+          {
+            "abnormalNum": 0,
+            "totalNum": 84,
+            "name": "春秋航空",
+            "readyNum": 20,
+            "actNum": 50,
+            "cancelNum": 1
+          },
+          {
+            "abnormalNum": 0,
+            "totalNum": 80,
+            "name": "吉祥航空",
+            "readyNum": 19,
+            "actNum": 47,
+            "cancelNum": 0
+          },
+          {
+            "abnormalNum": 0,
+            "totalNum": 60,
+            "name": "南方航空",
+            "readyNum": 12,
+            "actNum": 35,
+            "cancelNum": 0
+          }
+        ],
+        "title": "航司 TOP8"
+      },
+      "executeTrendChart": {
+        "actual": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          8,
+          30,
+          36,
+          47,
+          42,
+          48,
+          46,
+          54,
+          49,
+          47,
+          49,
+          53,
+          50,
+          49,
+          47,
+          48,
+          44,
+          23,
+          0,
+          0,
+          0,
+          0
+        ],
+        "curhour": 16.9,
+        "title": "已执行航班",
+        "plan": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          15,
+          35,
+          38,
+          47,
+          51,
+          52,
+          50,
+          51,
+          49,
+          51,
+          50,
+          49,
+          52,
+          47,
+          50,
+          49,
+          44,
+          37,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "uuid": ""
+    }
+  },
+  "error": null
+}
