@@ -210,9 +210,9 @@ function placePlane(
 }
 
 const FOLLOW_COLORS: Record<string, string> = {
-  "9C8882": "#ffb347",
+  "9C8882": "#ffd36a",
   MU5142: "#7ec8e8",
-  MU2160: "#f0a0c0",
+  MU2160: "#b8a6ff",
 };
 
 export function buildPlanes(opts: {
@@ -254,7 +254,7 @@ export function buildPlanes(opts: {
       status: f.flightStatus,
       followable: followNums.has(f.flightNumber) || stage === "进近" || stage === "着陆滑跑" || stage === "靠桥" || stage === "推出",
       ...pos,
-      color: FOLLOW_COLORS[f.flightNumber] || (terminal === "T1" ? "#9ad7f0" : "#f0c17a"),
+      color: FOLLOW_COLORS[f.flightNumber] || (terminal === "T1" ? "#7ec8ff" : "#5ef2c4"),
     });
   };
 
@@ -287,7 +287,7 @@ export function buildPlanes(opts: {
       status,
       followable: true,
       ...pos,
-      color: FOLLOW_COLORS[fp.flightNumber] || (terminal === "T1" ? "#9ad7f0" : "#f0c17a"),
+      color: FOLLOW_COLORS[fp.flightNumber] || (terminal === "T1" ? "#7ec8ff" : "#5ef2c4"),
     });
   }
 
