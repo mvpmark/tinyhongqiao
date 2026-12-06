@@ -1,23 +1,13 @@
 import "./style.css";
-
-type Flight = {
-  flightNumber: string;
-  departure: string;
-  arrival: string;
-  flightStatus: string;
-  delayData?: string;
-  departureCode: string;
-  arrivalCode: string;
-  depTerminal?: string;
-  arrTerminal?: string;
-  depPlanHour?: string;
-  arrPlanHour?: string;
-  depEstHour?: string;
-  arrEstHour?: string;
-  depActHour?: string;
-  arrActHour?: string;
-  airlineCode?: string;
-};
+import {
+  createCamera,
+  drawSandTable,
+  hitTestPlane,
+  updateFollowCamera,
+  type Camera,
+  type FollowFocus,
+} from "./sandtable";
+import { buildPlanes, type BoardFlight, type FollowPick, type Plane } from "./staging";
 
 type SnapshotFile<T> = {
   capturedAt: string;
@@ -26,7 +16,7 @@ type SnapshotFile<T> = {
   data: T;
 };
 
-type BoardData = { kind?: string; items?: Flight[] };
+type BoardData = { kind?: string; items?: BoardFlight[] };
 type IndexFile = {
   latest: string;
   batches: { id: string; capturedAt: string }[];
@@ -35,24 +25,36 @@ type IndexFile = {
 const app = document.querySelector<HTMLDivElement>("#app")!;
 
 app.innerHTML = `
-  <header>
-    <h1>Tiny Hongqiao <span>微缩上海虹桥机场</span></h1>
-    <div class="meta" id="meta">正在载入快照…</div>
-  </header>
   <canvas id="sand" aria-label="虹桥机场沙盘"></canvas>
-  <aside id="side"></aside>
-  <div id="footer">航班位置为根据航班动态推算，不称为实时 ADS-B。数据来自飞常准快照，额度用尽时继续展示最近一次成功样本。</div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="brand">
+    <p class="en">Tiny Hongqiao</p>
+    <h1>虹桥</h1>
+    <p class="tag">傍晚的一座城市机场</p>
+  </div>
+  <div class="clock">
+    <div class="time" id="clockTime">––:––</div>
+    <div class="sub" id="meta">正在载入快照…</div>
+  </div>
+  <div class="follows" id="follows"></div>
+  <aside class="sheet" id="side"></aside>
 `;
 
 const canvas = document.querySelector<HTMLCanvasElement>("#sand")!;
 const side = document.querySelector<HTMLElement>("#side")!;
 const meta = document.querySelector<HTMLElement>("#meta")!;
+const clockTime = document.querySelector<HTMLElement>("#clockTime")!;
+const followsEl = document.querySelector<HTMLElement>("#follows")!;
 
 let sideMode: "dep" | "arr" = "dep";
-let departures: Flight[] = [];
-let arrivals: Flight[] = [];
+let departures: BoardFlight[] = [];
+let arrivals: BoardFlight[] = [];
 let capturedAt = "";
-let follow: { kind: string; terminal: string; flightNumber: string; from: string; to: string; status: string }[] = [];
+let follow: FollowPick[] = [];
+let planes: Plane[] = [];
+let cam: Camera = createCamera();
+let focus: FollowFocus | null = null;
+let hoverId: string | null = null;
 
 async function load() {
   const index = (await fetch("/snapshots/index.json").then((r) => r.json())) as IndexFile;
@@ -66,18 +68,22 @@ async function load() {
   arrivals = arr.data?.items ?? [];
   capturedAt = dep.capturedAt || manifest.capturedAt;
   follow = manifest.followPicks ?? [];
-  const when = formatWhen(capturedAt);
-  meta.textContent = `快照 ${when} · 上海虹桥 SHA · 出发 ${departures.length} / 到达 ${arrivals.length}`;
+  planes = buildPlanes({ arrivals, departures, follow, capturedAt });
+  const parsed = parseWhen(capturedAt);
+  clockTime.textContent = parsed.time;
+  meta.textContent = `${parsed.date} · 上海虹桥 SHA · 快照`;
+  renderFollows();
   renderSide();
-  drawSand();
 }
 
-function formatWhen(iso: string) {
+function parseWhen(iso: string) {
   try {
     const d = new Date(iso);
-    return d.toLocaleString("zh-CN", { hour12: false, timeZone: "Asia/Shanghai" }) + " (Asia/Shanghai)";
+    const date = d.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric", timeZone: "Asia/Shanghai" });
+    const time = d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Shanghai" });
+    return { date, time };
   } catch {
-    return iso;
+    return { date: iso, time: "" };
   }
 }
 
@@ -88,32 +94,50 @@ function statusClass(s: string) {
   return "";
 }
 
+function followPlane(flightNumber: string) {
+  const plane = planes.find((p) => p.flightNumber === flightNumber);
+  if (!plane) return;
+  focus = { plane, phase: "lock", startedAt: performance.now() };
+}
+
+function renderFollows() {
+  const cards = follow
+    .map((f) => {
+      const kicker = f.kind === "arrival" ? `到达 ${f.terminal}` : `出发 ${f.terminal}`;
+      return `<button class="chip" type="button" data-flight="${f.flightNumber}">
+        <div class="kicker">跟一班 · ${kicker}</div>
+        <div class="fn">${f.flightNumber}</div>
+        <div class="route">${f.from} → ${f.to} · ${f.status}</div>
+      </button>`;
+    })
+    .join("");
+  followsEl.innerHTML = `<div class="label">Follow a flight</div>${cards}`;
+  followsEl.querySelectorAll<HTMLButtonElement>("button[data-flight]").forEach((btn) => {
+    btn.addEventListener("click", () => followPlane(btn.dataset.flight || ""));
+  });
+}
+
 function renderSide() {
   const rows = sideMode === "dep" ? departures : arrivals;
-  const board = rows
-    .slice(0, 40)
+  const list = rows
+    .slice(0, 36)
     .map((f) => {
       const term = sideMode === "dep" ? f.depTerminal : f.arrTerminal;
       const time = sideMode === "dep" ? f.depPlanHour || f.depEstHour : f.arrPlanHour || f.arrEstHour;
       const place = sideMode === "dep" ? f.arrival : f.departure;
       const tClass = term === "T1" ? "t1" : "";
-      return `<tr>
-        <td>${time ?? ""}</td>
-        <td>${f.flightNumber}</td>
-        <td>${place}</td>
-        <td><span class="term ${tClass}">${term ?? ""}</span></td>
-        <td><span class="status ${statusClass(f.flightStatus ?? "")}">${f.flightStatus ?? ""}</span></td>
-      </tr>`;
+      return `<div class="row" data-flight="${f.flightNumber}">
+        <div class="hh">${time ?? ""}</div>
+        <div>
+          <div class="fn">${f.flightNumber}</div>
+          <div class="place">${place}</div>
+        </div>
+        <div class="meta">
+          <span class="term ${tClass}">${term ?? ""}</span>
+          <span class="status ${statusClass(f.flightStatus ?? "")}">${f.flightStatus ?? ""}</span>
+        </div>
+      </div>`;
     })
-    .join("");
-
-  const cards = follow
-    .map(
-      (f) => `<div class="card">
-        <div class="fn">${f.flightNumber} · ${f.terminal}</div>
-        <div class="route">${f.from} → ${f.to} · ${f.status} · ${f.kind === "arrival" ? "到达" : "出发"}样本</div>
-      </div>`,
-    )
     .join("");
 
   side.innerHTML = `
@@ -121,17 +145,8 @@ function renderSide() {
       <button data-mode="dep" class="${sideMode === "dep" ? "active" : ""}">出发</button>
       <button data-mode="arr" class="${sideMode === "arr" ? "active" : ""}">到达</button>
     </div>
-    <div class="board">
-      <table>
-        <thead><tr><th>时间</th><th>航班</th><th>${sideMode === "dep" ? "目的地" : "始发地"}</th><th>航站楼</th><th>状态</th></tr></thead>
-        <tbody>${board}</tbody>
-      </table>
-    </div>
-    <section class="follow">
-      <h2>跟一班 · 本批样本</h2>
-      <div class="cards">${cards}</div>
-    </section>
-    <p class="note">首版先用带时间戳的快照把大屏和跟机跑起来。线上不按访客轮询飞常准接口。</p>
+    <div class="board">${list}</div>
+    <p class="legal">位置为根据航班动态推算，不称为实时 ADS-B。数据来自飞常准快照。</p>
   `;
   side.querySelectorAll<HTMLButtonElement>("button[data-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -139,93 +154,58 @@ function renderSide() {
       renderSide();
     });
   });
+  side.querySelectorAll<HTMLElement>(".row[data-flight]").forEach((row) => {
+    row.addEventListener("click", () => followPlane(row.dataset.flight || ""));
+  });
 }
 
-function drawSand() {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+function sizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.floor(rect.width * dpr));
   canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+}
+
+function paint(now: number) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.width / dpr;
+  const h = canvas.height / dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const w = rect.width;
-  const h = rect.height;
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#3a2218");
-  g.addColorStop(0.45, "#1a1418");
-  g.addColorStop(1, "#0b0d12");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-
-  // Simplified Hongqiao: runways north-south between terminals, T1 east, T2 west, transport center further west.
-  const cx = w * 0.46;
-  const cy = h * 0.5;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate((-12 * Math.PI) / 180);
-
-  const runway = (x: number) => {
-    ctx.fillStyle = "rgba(80, 78, 74, 0.95)";
-    ctx.fillRect(x - 10, -h * 0.32, 20, h * 0.64);
-    ctx.fillStyle = "rgba(240, 220, 170, 0.45)";
-    for (let y = -h * 0.3; y < h * 0.3; y += 22) ctx.fillRect(x - 1.2, y, 2.4, 10);
-  };
-  runway(-18);
-  runway(18);
-
-  // T2 west (warm glass)
-  roundGlass(ctx, -w * 0.28, -h * 0.16, w * 0.16, h * 0.32, "#f0c17a", "T2");
-  // Transport center further west
-  roundGlass(ctx, -w * 0.42, -h * 0.07, w * 0.1, h * 0.14, "#d9c4a0", "交通中心");
-  // Distant railway
-  ctx.fillStyle = "rgba(180, 190, 200, 0.25)";
-  ctx.fillRect(-w * 0.52, -h * 0.12, 8, h * 0.24);
-  ctx.fillStyle = "rgba(200, 210, 220, 0.4)";
-  ctx.font = "11px sans-serif";
-  ctx.fillText("虹桥火车站", -w * 0.52, -h * 0.14);
-  // T1 east
-  roundGlass(ctx, w * 0.12, -h * 0.14, w * 0.14, h * 0.28, "#7ec8e8", "T1");
-
-  ctx.restore();
-  ctx.fillStyle = "rgba(243, 230, 212, 0.7)";
-  ctx.font = "12px sans-serif";
-  ctx.fillText("傍晚沙盘（简化示意）· 西侧交通中心，东侧 T1，跑道在两楼之间", 16, h - 16);
+  const next = updateFollowCamera(cam, focus, now);
+  cam = next.cam;
+  focus = next.focus;
+  drawSandTable({ ctx, w, h, planes, cam, focus, hoverId, now, showHud: false });
 }
 
-function roundGlass(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: string,
-  label: string,
-) {
-  ctx.fillStyle = "rgba(40, 28, 22, 0.85)";
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  const r = 8;
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  const glow = ctx.createLinearGradient(x, y, x, y + h);
-  glow.addColorStop(0, color + "55");
-  glow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = glow;
-  ctx.fill();
-  ctx.fillStyle = color;
-  ctx.font = "13px sans-serif";
-  ctx.fillText(label, x + 10, y + 20);
+function loop(now: number) {
+  paint(now);
+  requestAnimationFrame(loop);
 }
 
-window.addEventListener("resize", () => drawSand());
+function clientToCanvas(ev: PointerEvent) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: ev.clientX - rect.left, y: ev.clientY - rect.top, w: rect.width, h: rect.height };
+}
+
+canvas.addEventListener("pointermove", (ev) => {
+  const { x, y, w, h } = clientToCanvas(ev);
+  const rot = (-12 * Math.PI) / 180;
+  hoverId = hitTestPlane(x, y, planes, w, h, cam, rot)?.id ?? null;
+  canvas.style.cursor = hoverId ? "pointer" : "default";
+});
+
+canvas.addEventListener("pointerdown", (ev) => {
+  const { x, y, w, h } = clientToCanvas(ev);
+  const rot = (-12 * Math.PI) / 180;
+  const hit = hitTestPlane(x, y, planes, w, h, cam, rot);
+  if (hit) followPlane(hit.flightNumber);
+});
+
+window.addEventListener("resize", () => sizeCanvas());
+sizeCanvas();
+requestAnimationFrame(loop);
 load().catch((err) => {
   meta.textContent = "快照载入失败";
   console.error(err);
