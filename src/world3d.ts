@@ -1,0 +1,674 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { LAYOUT } from "./staging";
+
+export type ActorKind = "flight" | "train";
+export type AircraftDetail = {
+  airline: string;
+  reg: string;
+  type: string;
+  family: string;
+  ageYears: string;
+  liveryName: string | null;
+  liveryAsset: string | null;
+  gate: string;
+  baggage: string;
+  checkDoor: string;
+  checkinTable: string;
+  food: string;
+  wifi: string;
+  ontimeRate: string;
+  avgDelay: string;
+  cancelRate: string;
+  distanceKm: number | null;
+  reachExit: string;
+  fromCity: string;
+  toCity: string;
+  fromCode: string;
+  toCode: string;
+  depPlan: string;
+  arrPlan: string;
+  depEst: string;
+  arrAct: string;
+  terminal: string;
+};
+export type ActorInfo = {
+  id: string;
+  kind: ActorKind;
+  title: string;
+  from: string;
+  to: string;
+  status: string;
+  stage: string;
+  meta: string;
+  detail?: AircraftDetail;
+};
+
+type PathPoint = { x: number; y: number; z: number };
+
+type Clip = {
+  info: ActorInfo;
+  object: THREE.Group;
+  path: PathPoint[];
+  duration: number;
+  delay: number;
+  loopGap: number;
+};
+
+function box(
+  w: number,
+  h: number,
+  d: number,
+  color: number,
+  opts: { metal?: number; rough?: number; emissive?: number; eInt?: number } = {},
+) {
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    metalness: opts.metal ?? 0.15,
+    roughness: opts.rough ?? 0.7,
+    emissive: opts.emissive ?? 0x000000,
+    emissiveIntensity: opts.eInt ?? 0,
+  });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function labelSprite(text: string, color = "#f8efe6", scaleX = 28, scaleY = 7) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, 512, 128);
+  g.font = "700 56px Syne, sans-serif";
+  g.fillStyle = color;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, 256, 64);
+  const tex = new THREE.CanvasTexture(c);
+  const spr = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
+  );
+  spr.scale.set(scaleX, scaleY, 1);
+  spr.center.set(0.5, 0);
+  return spr;
+}
+
+function samplePath(points: PathPoint[], t: number) {
+  const n = points.length - 1;
+  const clamped = Math.max(0, Math.min(0.9999, t));
+  const f = clamped * n;
+  const i = Math.floor(f);
+  const u = f - i;
+  const a = points[i];
+  const b = points[i + 1];
+  const pos = new THREE.Vector3(
+    a.x + (b.x - a.x) * u,
+    a.y + (b.y - a.y) * u,
+    a.z + (b.z - a.z) * u,
+  );
+  const dir = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z);
+  if (dir.lengthSq() < 1e-6 && i > 0) {
+    const p = points[i - 1];
+    dir.set(a.x - p.x, a.y - p.y, a.z - p.z);
+  }
+  if (dir.lengthSq() > 1e-6) dir.normalize();
+  else dir.set(0, 0, 1);
+  return { pos, dir };
+}
+
+type LiveryPaint = {
+  body: number;
+  accent: number;
+  tail: number;
+  stripe?: number;
+  textureUrl?: string | null;
+  reg?: string;
+};
+
+const loader = new THREE.TextureLoader();
+
+function makeAirplane(kind: "A321" | "C919", paint: LiveryPaint) {
+  const g = new THREE.Group();
+  const fuseLen = kind === "C919" ? 22 : 21;
+  const fuse = box(2.2, 2.2, fuseLen, paint.body, { metal: 0.35, rough: 0.35 });
+  fuse.position.y = 1.4;
+  g.add(fuse);
+
+  // Side livery panels — official flightPic mapped onto fuselage flanks
+  if (paint.textureUrl) {
+    const tex = loader.load(paint.textureUrl);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const sideMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      metalness: 0.15,
+      roughness: 0.45,
+      transparent: true,
+    });
+    const mkSide = (x: number, flip: boolean) => {
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(fuseLen * 0.92, 2.05), sideMat.clone());
+      if (flip) {
+        panel.rotation.y = Math.PI;
+        panel.scale.x = -1;
+      }
+      panel.position.set(x, 1.45, 0.2);
+      panel.castShadow = true;
+      g.add(panel);
+    };
+    mkSide(1.14, false);
+    mkSide(-1.14, true);
+  } else if (paint.stripe != null) {
+    // Spring Airlines-style yellow belly stripe + green roof cheatline
+    const stripe = box(2.28, 0.55, fuseLen * 0.9, paint.stripe, { metal: 0.2, rough: 0.4 });
+    stripe.position.set(0, 1.05, 0.2);
+    g.add(stripe);
+    const cheat = box(2.28, 0.22, fuseLen * 0.88, paint.accent, { metal: 0.2, rough: 0.4 });
+    cheat.position.set(0, 2.05, 0.2);
+    g.add(cheat);
+  }
+
+  const nose = new THREE.Mesh(
+    new THREE.ConeGeometry(1.1, 3.2, 8),
+    new THREE.MeshStandardMaterial({ color: paint.body, metalness: 0.35, roughness: 0.35 }),
+  );
+  nose.rotation.x = Math.PI / 2;
+  nose.position.set(0, 1.4, fuseLen / 2 + 0.6);
+  nose.castShadow = true;
+  g.add(nose);
+  const wing = box(kind === "C919" ? 20 : 18.5, 0.28, 5.2, paint.accent, { metal: 0.2, rough: 0.45 });
+  wing.position.set(0, 1.2, 1);
+  g.add(wing);
+  const tail = box(0.28, 3.4, 2.4, paint.tail, { metal: 0.2, rough: 0.45 });
+  tail.position.set(0, 3.2, -fuseLen / 2 + 1.4);
+  g.add(tail);
+  // CE swallow cheat: red leading edge + blue trailing on special MU tails
+  const tailFlash = box(0.32, 2.2, 1.1, paint.accent, { metal: 0.25, rough: 0.4, emissive: paint.accent, eInt: 0.15 });
+  tailFlash.position.set(0, 3.4, -fuseLen / 2 + 1.6);
+  g.add(tailFlash);
+  const hstab = box(7.2, 0.22, 2, paint.body, { metal: 0.2, rough: 0.45 });
+  hstab.position.set(0, 2.2, -fuseLen / 2 + 1.2);
+  g.add(hstab);
+  const engine = (x: number) => {
+    const e = box(1.5, 1.5, 3.6, 0xc9d0d8, { metal: 0.6, rough: 0.3 });
+    e.position.set(x, 0.55, 1.4);
+    g.add(e);
+  };
+  engine(-5.4);
+  engine(5.4);
+
+  if (paint.reg) {
+    const tag = labelSprite(paint.reg, "#1a2430", 10, 3.2);
+    tag.position.set(0, 3.6, -2);
+    g.add(tag);
+  }
+
+  g.traverse((o) => {
+    o.userData.pick = true;
+  });
+  return g;
+}
+
+function makeTrain(color: number) {
+  const g = new THREE.Group();
+  const car = (z: number, isHead = false) => {
+    const body = box(3.2, 2.6, isHead ? 14 : 13, color, {
+      metal: 0.25,
+      rough: 0.4,
+      emissive: 0x1a2230,
+      eInt: 0.12,
+    });
+    body.position.set(0, 1.5, z);
+    g.add(body);
+    const stripe = box(3.28, 0.25, isHead ? 13 : 12, 0xd4af37);
+    stripe.position.set(0, 2.3, z);
+    g.add(stripe);
+    if (isHead) {
+      const nose = box(3, 2.2, 2.4, color, { metal: 0.3, rough: 0.35 });
+      nose.position.set(0, 1.4, z + 8);
+      g.add(nose);
+    }
+  };
+  car(16, true);
+  car(2);
+  car(-12);
+  g.traverse((o) => {
+    o.userData.pick = true;
+  });
+  return g;
+}
+
+function addGround(scene: THREE.Scene) {
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(980, 980),
+    new THREE.MeshStandardMaterial({ color: 0x2a1c1a, roughness: 0.95, metalness: 0.02 }),
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const apron = new THREE.Mesh(
+    new THREE.PlaneGeometry(420, 560),
+    new THREE.MeshStandardMaterial({ color: 0x3a3338, roughness: 0.9 }),
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.set(-20, 0.05, 0);
+  apron.receiveShadow = true;
+  scene.add(apron);
+}
+
+function addRunway(scene: THREE.Scene, x: number) {
+  const half = LAYOUT.runwayHalfLen + 36;
+  const strip = box(16, 0.16, half * 2, 0x4a4a50, { rough: 0.85 });
+  strip.position.set(x, 0.12, 0);
+  scene.add(strip);
+  for (let z = -half + 10; z < half; z += 18) {
+    const mark = box(0.7, 0.08, 8, 0xf2f2e8, { rough: 0.6 });
+    mark.position.set(x, 0.22, z);
+    scene.add(mark);
+  }
+  const edge = (dx: number) => {
+    const e = box(0.35, 0.1, half * 2, 0xf2f2e8);
+    e.position.set(x + dx, 0.22, 0);
+    scene.add(e);
+  };
+  edge(-7.4);
+  edge(7.4);
+}
+
+function addTerminal(
+  scene: THREE.Scene,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  name: string,
+  glow: number,
+) {
+  const podium = box(w + 18, 1.2, d + 24, 0x2d2628, { rough: 0.9 });
+  podium.position.set(x, 0.6, z);
+  scene.add(podium);
+  const hall = box(w, 16, d, 0x7b8ea3, { metal: 0.45, rough: 0.22, emissive: glow, eInt: 0.2 });
+  hall.position.set(x, 9, z);
+  scene.add(hall);
+  const roof = box(w + 8, 1.1, d + 8, 0x4a3532, { rough: 0.6 });
+  roof.position.set(x, 17.2, z);
+  scene.add(roof);
+  // simple piers toward the runways
+  const towardRunway = x > 0 ? -1 : 1;
+  for (const oz of [-d * 0.28, 0, d * 0.28]) {
+    const pier = box(28, 8, 14, 0x6d7f94, { metal: 0.4, rough: 0.28, emissive: glow, eInt: 0.12 });
+    pier.position.set(x + towardRunway * (w / 2 + 14), 5, z + oz);
+    scene.add(pier);
+  }
+  const tag = labelSprite(name, "#ffe7d2", 26, 8);
+  tag.position.set(x, 20, z);
+  scene.add(tag);
+}
+
+function addHub(scene: THREE.Scene) {
+  const { x, z, w, d } = LAYOUT.hub;
+  const hall = box(w + 8, 12, d + 10, 0x8b7d74, { metal: 0.3, rough: 0.4, emissive: 0xffc8a0, eInt: 0.12 });
+  hall.position.set(x, 6.2, z);
+  scene.add(hall);
+  const roof = box(w + 16, 0.8, d + 16, 0x3c2a28);
+  roof.position.set(x, 12.4, z);
+  scene.add(roof);
+  const tag = labelSprite("交通中心", "#f0d2b8", 32, 8);
+  tag.position.set(x, 15, z);
+  scene.add(tag);
+}
+
+function addStation(scene: THREE.Scene) {
+  const x = LAYOUT.railway.x;
+  const hall = box(86, 18, 220, 0x9aa4b0, { metal: 0.35, rough: 0.3, emissive: 0xffe0c0, eInt: 0.1 });
+  hall.position.set(x, 11, 0);
+  scene.add(hall);
+  const roof = box(102, 1.6, 236, 0x5c4038, { rough: 0.55 });
+  roof.position.set(x, 20.4, 0);
+  scene.add(roof);
+  for (const dx of [-18, 0, 18]) {
+    const track = box(3.2, 0.2, 260, 0x2a2a2e, { rough: 0.8 });
+    track.position.set(x + dx, 0.2, 0);
+    scene.add(track);
+    const plat = box(7, 0.7, 200, 0xcfc6bb, { rough: 0.7 });
+    plat.position.set(x + dx + (dx === 0 ? 0 : dx > 0 ? 6 : -6), 0.55, 0);
+    scene.add(plat);
+  }
+  const tag = labelSprite("虹桥火车站", "#fff4e8", 44, 10);
+  tag.position.set(x, 24, 0);
+  scene.add(tag);
+}
+
+export type World3D = {
+  resize: () => void;
+  tick: (now: number) => void;
+  pick: (cx: number, cy: number) => string | null;
+  follow: (id: string | null) => void;
+  following: () => string | null;
+  actors: () => ActorInfo[];
+  stageOf: (id: string) => string;
+  attachDetails: (map: Record<string, AircraftDetail>) => void;
+};
+
+export function createWorld(canvas: HTMLCanvasElement): World3D {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xc56b58);
+  scene.fog = new THREE.Fog(0xc56b58, 280, 820);
+
+  const camera = new THREE.PerspectiveCamera(42, 1, 1, 2000);
+  camera.position.set(210, 168, 310);
+  camera.lookAt(-40, 0, 0);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const hemi = new THREE.HemisphereLight(0xffd5b8, 0x2a1816, 0.85);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffc9a0, 1.35);
+  sun.position.set(-180, 140, 80);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -280;
+  sun.shadow.camera.right = 280;
+  sun.shadow.camera.top = 280;
+  sun.shadow.camera.bottom = -280;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0x7ec8ff, 0.18);
+  fill.position.set(160, 80, -40);
+  scene.add(fill);
+
+  addGround(scene);
+  addRunway(scene, LAYOUT.runwayWestX);
+  addRunway(scene, LAYOUT.runwayEastX);
+  addTerminal(scene, LAYOUT.t1.x, LAYOUT.t1.z, LAYOUT.t1.w, LAYOUT.t1.d, "T1", 0xf0b48a);
+  addTerminal(scene, LAYOUT.t2.x, LAYOUT.t2.z, LAYOUT.t2.w, LAYOUT.t2.d, "T2", 0xe8c9a0);
+  addHub(scene);
+  addStation(scene);
+
+  const east = LAYOUT.runwayEastX;
+  const west = LAYOUT.runwayWestX;
+  const north = -(LAYOUT.runwayHalfLen + 20);
+  const south = LAYOUT.runwayHalfLen + 10;
+  const t1Gate = { x: LAYOUT.t1.x - LAYOUT.t1.w * 0.55 - 16, z: -28 };
+  const t2Gate = { x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 16, z: -20 };
+  const t2Push = { x: LAYOUT.t2.x + LAYOUT.t2.w * 0.55 + 16, z: 36 };
+  const trackX = LAYOUT.trackX;
+
+  const p9c = makeAirplane("A321", {
+    body: 0xffffff,
+    accent: 0x1a8f4a,
+    tail: 0xffd000,
+    stripe: 0xffd000,
+    reg: "B324Y",
+  });
+  const p5142 = makeAirplane("A321", {
+    body: 0xf7f9fc,
+    accent: 0x2f6fb5,
+    tail: 0xffffff,
+    textureUrl: "/liveries/MU5142-b8860.png",
+    reg: "B8860",
+  });
+  const p2160 = makeAirplane("C919", {
+    body: 0xf7f9fc,
+    accent: 0xc41e3a,
+    tail: 0xffffff,
+    textureUrl: "/liveries/MU2160-b657t.png",
+    reg: "B657T",
+  });
+  const g15 = makeTrain(0x2c3a4a);
+  const g11 = makeTrain(0x243044);
+  scene.add(p9c, p5142, p2160, g15, g11);
+
+  const clips: Clip[] = [
+    {
+      info: {
+        id: "9C8882",
+        kind: "flight",
+        title: "滑行",
+        from: "深圳宝安",
+        to: "上海虹桥 T1 → 交通中心",
+        status: "到达 16:28",
+        stage: "滑行",
+        meta: "春秋航空 · A321-253NX · B324Y · 标准黄绿涂装",
+      },
+      object: p9c,
+      duration: 20000,
+      delay: 0,
+      loopGap: 5000,
+      path: [
+        { x: t1Gate.x, y: 1.2, z: t1Gate.z },
+        { x: t1Gate.x - 10, y: 1.2, z: 18 },
+        { x: east + 22, y: 1.2, z: 36 },
+        { x: 0, y: 1.2, z: 52 },
+        { x: west - 22, y: 1.2, z: 40 },
+        { x: LAYOUT.hub.x + 28, y: 1.2, z: 24 },
+        { x: LAYOUT.hub.x + 6, y: 1.2, z: 8 },
+      ],
+    },
+    {
+      info: {
+        id: "MU5142",
+        kind: "flight",
+        title: "降落",
+        from: "天津滨海",
+        to: "上海虹桥 T2",
+        status: "到达 16:24",
+        stage: "进近",
+        meta: "东航 · 云锦东方 · A321-211 · B8860",
+      },
+      object: p5142,
+      duration: 20000,
+      delay: 2500,
+      loopGap: 4500,
+      path: [
+        { x: west + 4, y: 52, z: north - 220 },
+        { x: west + 2, y: 26, z: north - 90 },
+        { x: west, y: 8, z: north - 20 },
+        { x: west, y: 1.2, z: north + 50 },
+        { x: west, y: 1.2, z: -20 },
+        { x: west - 18, y: 1.2, z: 24 },
+        { x: t2Gate.x + 20, y: 1.2, z: 4 },
+        { x: t2Gate.x, y: 1.2, z: t2Gate.z },
+      ],
+    },
+    {
+      info: {
+        id: "MU2160",
+        kind: "flight",
+        title: "起飞",
+        from: "上海虹桥 T2",
+        to: "西安咸阳",
+        status: "计划 16:55 · 预计 17:03",
+        stage: "推出",
+        meta: "东航 · 闪耀中国红 · C919-700 · B657T",
+      },
+      object: p2160,
+      duration: 24000,
+      delay: 2000,
+      loopGap: 6000,
+      path: [
+        { x: t2Push.x, y: 1.2, z: t2Push.z },
+        { x: t2Push.x + 16, y: 1.2, z: t2Push.z + 16 },
+        { x: west - 16, y: 1.2, z: 40 },
+        { x: west, y: 1.2, z: 20 },
+        { x: west, y: 1.2, z: 90 },
+        { x: west, y: 8, z: south + 20 },
+        { x: west, y: 28, z: south + 110 },
+        { x: west, y: 56, z: south + 220 },
+      ],
+    },
+    {
+      info: {
+        id: "G15",
+        kind: "train",
+        title: "进站",
+        from: "北京南",
+        to: "上海虹桥",
+        status: "到达 16:38",
+        stage: "进站",
+        meta: "公开时刻表模拟 · 去哪儿 2026-12-07",
+      },
+      object: g15,
+      duration: 16000,
+      delay: 1500,
+      loopGap: 7000,
+      path: [
+        { x: trackX, y: 0.9, z: -210 },
+        { x: trackX, y: 0.9, z: -80 },
+        { x: trackX, y: 0.9, z: 8 },
+      ],
+    },
+    {
+      info: {
+        id: "G11",
+        kind: "train",
+        title: "停站",
+        from: "北京南",
+        to: "上海虹桥",
+        status: "到达 14:39",
+        stage: "停站",
+        meta: "公开时刻表模拟 · 去哪儿 2026-11-27",
+      },
+      object: g11,
+      duration: 8000,
+      delay: 0,
+      loopGap: 0,
+      path: [
+        { x: LAYOUT.platformX, y: 0.9, z: -24 },
+        { x: LAYOUT.platformX, y: 0.9, z: -24 },
+      ],
+    },
+  ];
+
+  for (const c of clips) {
+    c.object.userData.id = c.info.id;
+  }
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.target.set(-40, 4, 0);
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minDistance = 60;
+  controls.maxDistance = 520;
+  controls.maxPolarAngle = 1.35;
+
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let followId: string | null = null;
+  const stages = new Map<string, string>();
+
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+  };
+
+  const progressOf = (clip: Clip, now: number) => {
+    const t = now - clip.delay;
+    if (t < 0) return 0;
+    const span = clip.duration + clip.loopGap;
+    if (span <= 0) return 1;
+    const cycle = t % span;
+    return Math.max(0, Math.min(1, cycle / clip.duration));
+  };
+
+  const stageFor = (clip: Clip, u: number) => {
+    if (clip.info.kind === "train") return u >= 0.92 ? "停站" : "进站";
+    if (clip.info.id === "9C8882") {
+      if (u < 0.2) return "T1靠桥";
+      if (u < 0.78) return "穿场滑行";
+      return "交通中心";
+    }
+    if (clip.info.id === "MU5142") {
+      if (u < 0.35) return "进近";
+      if (u < 0.55) return "接地";
+      if (u < 0.82) return "滑行";
+      return "靠桥";
+    }
+    if (u < 0.22) return "推出";
+    if (u < 0.55) return "滑行";
+    if (u < 0.78) return "起飞滑跑";
+    return "爬升";
+  };
+
+  const tick = (now: number) => {
+    for (const clip of clips) {
+      const u = progressOf(clip, now);
+      const { pos, dir } = samplePath(clip.path, u);
+      clip.object.position.copy(pos);
+      const look = pos.clone().add(dir);
+      clip.object.lookAt(look);
+      const st = stageFor(clip, u);
+      stages.set(clip.info.id, st);
+      clip.info.stage = st;
+    }
+
+    if (followId) {
+      const clip = clips.find((c) => c.info.id === followId);
+      if (clip) {
+        const behind = clip.object.position.clone();
+        const back = new THREE.Vector3(0, 0, -1).applyQuaternion(clip.object.quaternion);
+        behind.add(back.multiplyScalar(48));
+        behind.y += 22;
+        camera.position.lerp(behind, 0.06);
+        const tgt = clip.object.position.clone();
+        tgt.y += 4;
+        controls.target.lerp(tgt, 0.08);
+      }
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  };
+
+  const pick = (cx: number, cy: number) => {
+    const rect = canvas.getBoundingClientRect();
+    pointer.x = ((cx - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((cy - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clips.map((c) => c.object), true);
+    for (const h of hits) {
+      let o: THREE.Object3D | null = h.object;
+      while (o) {
+        if (typeof o.userData.id === "string") return o.userData.id as string;
+        o = o.parent;
+      }
+    }
+    return null;
+  };
+
+  const follow = (id: string | null) => {
+    followId = id;
+    controls.enablePan = !id;
+  };
+
+  resize();
+
+  const attachDetails = (map: Record<string, AircraftDetail>) => {
+    for (const c of clips) {
+      const d = map[c.info.id];
+      if (d) c.info.detail = d;
+    }
+  };
+
+  return {
+    resize,
+    tick,
+    pick,
+    follow,
+    following: () => followId,
+    actors: () => clips.map((c) => ({ ...c.info, stage: stages.get(c.info.id) ?? c.info.stage })),
+    stageOf: (id) => stages.get(id) ?? "",
+    attachDetails,
+  };
+}

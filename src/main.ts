@@ -1,13 +1,11 @@
 import "./style.css";
-import { buildPlanes, type BoardFlight, type FollowPick, type Plane } from "./staging";
 import {
-  createCamera,
-  drawSandTable,
-  hitTestPlane,
-  updateFollowCamera,
-  type Camera,
-  type FollowFocus,
-} from "./sandtable";
+  buildPlanes,
+  type BoardFlight,
+  type FollowPick,
+  type Plane,
+} from "./staging";
+import { createWorld, type ActorInfo, type AircraftDetail } from "./world3d";
 
 type SnapshotFile<T> = {
   capturedAt: string;
@@ -17,24 +15,27 @@ type SnapshotFile<T> = {
 };
 type BoardData = { kind?: string; items?: BoardFlight[] };
 type IndexFile = { latest: string; batches: { id: string; capturedAt: string }[] };
-
-const ROT = (-12 * Math.PI) / 180;
+type AircraftDetailsFile = {
+  capturedAt: string;
+  items: Record<string, AircraftDetail & { flightNumber?: string; role?: string; status?: string }>;
+};
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `
-  <canvas id="sand" aria-label="虹桥机场沙盘"></canvas>
+  <canvas id="sand" aria-label="虹桥机场三维沙盘"></canvas>
   <div class="topbar">
     <div class="brand">
       <p class="en">Tiny Hongqiao</p>
       <h1>虹桥</h1>
-      <p class="tag">傍晚的一座城市机场</p>
+      <p class="tag">傍晚沙盘 · 机场 + 火车站</p>
     </div>
     <div class="clock">
       <div class="time" id="clockTime">––:––</div>
       <div class="sub" id="meta">载入快照…</div>
     </div>
   </div>
-  <div id="hint" class="hint">先点左下角「跟一班」，镜头会跟着飞到廊桥，再收到交通中心</div>
+  <div id="hint" class="hint">点下面四场表演：起飞 · 降落 · 滑行 · 火车进站</div>
+  <div class="stage-pill" id="stagePill" hidden></div>
   <div class="follows" id="follows"></div>
   <div id="share-card" class="share-card hidden" hidden></div>
   <div id="backdrop" class="backdrop" hidden></div>
@@ -53,8 +54,11 @@ const clockTime = document.querySelector<HTMLElement>("#clockTime")!;
 const followsEl = document.querySelector<HTMLElement>("#follows")!;
 const shareCard = document.querySelector<HTMLElement>("#share-card")!;
 const hint = document.querySelector<HTMLElement>("#hint")!;
+const stagePill = document.querySelector<HTMLElement>("#stagePill")!;
 const sheetToggle = document.querySelector<HTMLButtonElement>("#sheetToggle")!;
 const backdrop = document.querySelector<HTMLElement>("#backdrop")!;
+
+const world = createWorld(canvas);
 
 let sideMode: "dep" | "arr" = "arr";
 let sheetOpen = false;
@@ -63,36 +67,81 @@ let arrivals: BoardFlight[] = [];
 let capturedAt = "";
 let follow: FollowPick[] = [];
 let planes: Plane[] = [];
-let cam: Camera = createCamera();
-let focus: FollowFocus | null = null;
-let hoverId: string | null = null;
 let hintHidden = false;
 let started = false;
+
+const PERF_ORDER = ["MU2160", "MU5142", "9C8882", "G15"] as const;
 
 async function load() {
   const index = (await fetch("/snapshots/index.json").then((r) => r.json())) as IndexFile;
   const id = index.latest;
-  const [dep, arr, manifest] = await Promise.all([
+  const [dep, arr, manifest, acDetails] = await Promise.all([
     fetch(`/snapshots/${id}/board-departures.json`).then((r) => r.json()) as Promise<SnapshotFile<BoardData>>,
     fetch(`/snapshots/${id}/board-arrivals.json`).then((r) => r.json()) as Promise<SnapshotFile<BoardData>>,
     fetch(`/snapshots/${id}/manifest.json`).then((r) => r.json()),
+    fetch(`/snapshots/${id}/aircraft-details.json`).then((r) => r.json()) as Promise<AircraftDetailsFile>,
   ]);
   departures = dep.data?.items ?? [];
   arrivals = arr.data?.items ?? [];
   capturedAt = dep.capturedAt || manifest.capturedAt;
   follow = (manifest.followPicks ?? []) as FollowPick[];
   planes = buildPlanes({ arrivals, departures, follow, capturedAt });
+  const detailMap: Record<string, AircraftDetail> = {};
+  for (const [fn, raw] of Object.entries(acDetails.items ?? {})) {
+    detailMap[fn] = {
+      airline: raw.airline,
+      reg: raw.reg,
+      type: raw.type,
+      family: raw.family,
+      ageYears: raw.ageYears,
+      liveryName: raw.liveryName,
+      liveryAsset: raw.liveryAsset,
+      gate: raw.gate,
+      baggage: raw.baggage,
+      checkDoor: raw.checkDoor,
+      checkinTable: raw.checkinTable,
+      food: raw.food,
+      wifi: raw.wifi,
+      ontimeRate: raw.ontimeRate,
+      avgDelay: raw.avgDelay,
+      cancelRate: raw.cancelRate,
+      distanceKm: raw.distanceKm ?? null,
+      reachExit: raw.reachExit,
+      fromCity: raw.fromCity,
+      toCity: raw.toCity,
+      fromCode: raw.fromCode,
+      toCode: raw.toCode,
+      depPlan: raw.depPlan,
+      arrPlan: raw.arrPlan,
+      depEst: raw.depEst,
+      arrAct: raw.arrAct,
+      terminal: raw.terminal,
+    };
+  }
+  world.attachDetails(detailMap);
 
   const parsed = parseWhen(capturedAt);
   clockTime.textContent = parsed.time;
-  meta.textContent = `${parsed.date} · SHA · 快照 · ${planes.length}架`;
+  meta.textContent = `${parsed.date} · SHA · 快照 · 傍晚沙盘`;
   renderFollows();
   renderSide();
 
-  // Start on the whole field so the layout is readable; follow starts when a chip or plane is tapped.
   if (!started) {
     started = true;
-    loop();
+    const loop = (now: number) => {
+      world.tick(now);
+      const idFollow = world.following();
+      if (idFollow) {
+        const st = world.stageOf(idFollow);
+        const actor = world.actors().find((a) => a.id === idFollow);
+        stagePill.hidden = false;
+        stagePill.textContent = actor
+          ? `${actor.id} · ${actor.title} · ${st || actor.stage}`
+          : idFollow;
+      }
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
   }
 }
 
@@ -142,23 +191,56 @@ function setSheet(open: boolean) {
   sheetToggle.textContent = open ? "收起大屏" : "航班大屏";
 }
 
+function actorCardCopy(a: ActorInfo): { kicker: string; title: string; route: string } {
+  if (a.kind === "train") {
+    return {
+      kicker: "火车进站 · 模拟",
+      title: `${a.id} ${a.title}`,
+      route: `${a.from} → ${a.to}<br>${a.status} · ${a.meta}`,
+    };
+  }
+  const plane = planes.find((p) => p.flightNumber === a.id);
+  const d = a.detail;
+  const kicker =
+    a.id === "MU2160"
+      ? "起飞 · 闪耀中国红"
+      : a.id === "MU5142"
+        ? "降落 · 云锦东方"
+        : a.id === "9C8882"
+          ? "滑行 · 春秋黄绿"
+          : a.title;
+  const liveryLine = d
+    ? `${d.airline} · ${d.liveryName || "标准涂装"} · ${d.type} ${d.reg}`
+    : a.meta;
+  return {
+    kicker,
+    title: `${a.id} ${a.title}`,
+    route: plane
+      ? `${plane.from} → ${plane.to}<br>${liveryLine}`
+      : `${a.from} → ${a.to}<br>${liveryLine}`,
+  };
+}
+
 function renderFollows() {
-  const cards = follow
-    .map((f) => {
-      const p = planes.find((pl) => pl.flightNumber === f.flightNumber);
-      const kicker = f.kind === "arrival" ? `到达 ${f.terminal}` : `出发 ${f.terminal}`;
-      return `<button class="chip" type="button" data-fn="${f.flightNumber}">
-        <div class="kicker">跟一班 · ${kicker}</div>
-        <div class="fn">${f.flightNumber}</div>
-        <div class="route">${f.from} → ${f.to}<br>${f.status}${p ? ` · ${p.stage}` : ""}</div>
+  const actors = world.actors();
+  const ordered = PERF_ORDER.map((id) => actors.find((a) => a.id === id)).filter(
+    (a): a is ActorInfo => !!a,
+  );
+  const cards = ordered
+    .map((a) => {
+      const c = actorCardCopy(a);
+      return `<button class="chip" type="button" data-actor="${a.id}">
+        <div class="kicker">${c.kicker}</div>
+        <div class="fn">${c.title}</div>
+        <div class="route">${c.route}</div>
       </button>`;
     })
     .join("");
-  followsEl.innerHTML = `<div class="label">Follow</div>${cards}`;
-  followsEl.querySelectorAll<HTMLElement>("[data-fn]").forEach((el) => {
+  followsEl.innerHTML = `<div class="label">四场表演</div>${cards}`;
+  followsEl.querySelectorAll<HTMLElement>("[data-actor]").forEach((el) => {
     el.addEventListener("click", () => {
-      const fn = el.getAttribute("data-fn");
-      if (fn) startFollow(fn);
+      const id = el.getAttribute("data-actor");
+      if (id) startFollow(id);
     });
   });
 }
@@ -195,7 +277,7 @@ function renderSide() {
       <button type="button" data-mode="dep" class="${sideMode === "dep" ? "active" : ""}">出发</button>
     </div>
     <div class="board">${list}</div>
-    <p class="legal">位置根据航班动态推算，不称为实时 ADS-B。数据来自飞常准快照；音效默认静音。灵感致敬 Tiny SFO，布局按虹桥空铁一体重做。</p>
+    <p class="legal">位置根据航班动态推算，不称为实时 ADS-B。火车为公开时刻表模拟，非 12306。数据来自飞常准快照；灵感致敬 Tiny SFO，布局按虹桥空铁一体重做。</p>
   `;
 
   sideBody.querySelectorAll<HTMLButtonElement>("button[data-mode]").forEach((btn) => {
@@ -208,7 +290,11 @@ function renderSide() {
     const go = () => {
       const fn = el.getAttribute("data-fn");
       if (!fn) return;
-      startFollow(fn);
+      if (PERF_ORDER.includes(fn as (typeof PERF_ORDER)[number])) startFollow(fn);
+      else {
+        const plane = planes.find((p) => p.flightNumber === fn);
+        if (plane) showShareCardFromPlane(plane);
+      }
       if (window.matchMedia("(max-width: 899px)").matches) setSheet(false);
     };
     el.addEventListener("click", go);
@@ -221,23 +307,85 @@ function renderSide() {
   });
 }
 
-function startFollow(flightNumber: string) {
-  const plane = planes.find((p) => p.flightNumber === flightNumber);
-  if (!plane) {
-    meta.textContent = `沙盘上没有 ${flightNumber}`;
-    return;
-  }
-  focus = { plane, phase: "lock", startedAt: performance.now() };
-  showShareCard(plane);
+function startFollow(id: string) {
+  world.follow(id);
   hideHint();
-  // keep follow chips visible; hide only when share card would overlap on mobile
+  const actor = world.actors().find((a) => a.id === id);
+  if (actor) showShareCard(actor);
+  stagePill.hidden = false;
   if (window.matchMedia("(max-width: 899px)").matches) {
     followsEl.style.opacity = "0";
     followsEl.style.pointerEvents = "none";
   }
 }
 
-function showShareCard(p: Plane) {
+function hhmm(iso: string) {
+  if (!iso) return "";
+  const m = iso.match(/(\d{2}:\d{2})/);
+  return m ? m[1] : iso;
+}
+
+function showShareCard(a: ActorInfo) {
+  shareCard.hidden = false;
+  shareCard.classList.remove("hidden");
+  const isTrain = a.kind === "train";
+  const d = a.detail;
+  if (isTrain || !d) {
+    shareCard.innerHTML = `
+      <div class="share-kicker">${isTrain ? "这一班 · 火车 · 模拟" : "这一班 · 收藏卡"}</div>
+      <div class="share-fn">${a.id}</div>
+      <div class="share-route">${a.from} → ${a.to}</div>
+      <div class="share-meta">
+        <span>${a.title}</span>
+        <span>${a.status}</span>
+        <span>${world.stageOf(a.id) || a.stage}</span>
+      </div>
+      <div class="share-time">${isTrain ? a.meta : `快照 ${formatWhen(capturedAt)} · 位置根据航班动态推算`}</div>
+      <button type="button" class="share-close">收起</button>
+    `;
+  } else {
+    const livery = d.liveryName || "标准涂装";
+    const pic = d.liveryAsset
+      ? `<img class="share-livery" src="${d.liveryAsset}" alt="${livery}" width="750" height="282" />`
+      : `<div class="share-livery spring">春秋标准黄绿涂装 · ${d.type} · ${d.reg}</div>`;
+    const chips = [
+      d.airline,
+      livery,
+      d.type,
+      d.reg,
+      d.ageYears ? `机龄 ${d.ageYears} 年` : "",
+      d.terminal,
+      d.gate ? `登机口 ${d.gate}` : "",
+      d.baggage ? `行李转盘 ${d.baggage}` : "",
+      d.ontimeRate ? `准点 ${d.ontimeRate}` : "",
+      d.avgDelay ? `平均延误 ${d.avgDelay}` : "",
+      d.food && d.food !== "--" ? d.food : "",
+      d.wifi ? `Wi‑Fi ${d.wifi}` : "",
+      d.distanceKm != null ? `${d.distanceKm} km` : "",
+    ].filter(Boolean);
+    shareCard.innerHTML = `
+      <div class="share-kicker">这一班 · 收藏卡 · 飞常准涂装</div>
+      <div class="share-fn">${a.id}</div>
+      <div class="share-route">${d.fromCity} ${d.fromCode} → ${d.toCity} ${d.toCode}</div>
+      ${pic}
+      <div class="share-meta">${chips.map((c) => `<span>${c}</span>`).join("")}</div>
+      <div class="share-grid">
+        <div><b>状态</b>${a.status}<br>${world.stageOf(a.id) || a.stage}</div>
+        <div><b>时刻</b>计 ${hhmm(d.depPlan)} / ${hhmm(d.arrPlan)}${d.depEst ? `<br>估 ${hhmm(d.depEst)}` : ""}${d.arrAct ? `<br>实际到 ${hhmm(d.arrAct)}` : ""}</div>
+        <div><b>值机</b>${d.checkinTable || "—"}<br>${d.checkDoor || ""}</div>
+        <div><b>到达</b>${d.reachExit || "—"}${d.baggage ? `<br>转盘 ${d.baggage}` : ""}</div>
+      </div>
+      <div class="share-time">快照 ${formatWhen(capturedAt)} · 位置根据航班动态推算 · 涂装来自飞常准快照本地图</div>
+      <button type="button" class="share-close">收起</button>
+    `;
+  }
+  shareCard.querySelector(".share-close")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeShare();
+  });
+}
+
+function showShareCardFromPlane(p: Plane) {
   shareCard.hidden = false;
   shareCard.classList.remove("hidden");
   shareCard.innerHTML = `
@@ -249,16 +397,20 @@ function showShareCard(p: Plane) {
       <span>${p.status}</span>
       <span>${p.stage}</span>
     </div>
-    <div class="share-time">快照 ${formatWhen(capturedAt)}</div>
+    <div class="share-time">快照 ${formatWhen(capturedAt)} · 位置根据航班动态推算</div>
     <button type="button" class="share-close">收起</button>
   `;
   shareCard.querySelector(".share-close")?.addEventListener("click", (e) => {
     e.stopPropagation();
-    shareCard.classList.add("hidden");
-    shareCard.hidden = true;
-    followsEl.style.opacity = "";
-    followsEl.style.pointerEvents = "";
+    closeShare();
   });
+}
+
+function closeShare() {
+  shareCard.classList.add("hidden");
+  shareCard.hidden = true;
+  followsEl.style.opacity = "";
+  followsEl.style.pointerEvents = "";
 }
 
 function hideHint() {
@@ -270,63 +422,19 @@ function hideHint() {
   }, 500);
 }
 
-function resizeCanvas() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const rect = canvas.getBoundingClientRect();
-  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, w: rect.width, h: rect.height };
-}
-
-function loop() {
-  const sized = resizeCanvas();
-  if (sized) {
-    const now = performance.now();
-    const updated = updateFollowCamera(cam, focus, now);
-    cam = updated.cam;
-    focus = updated.focus;
-    drawSandTable({
-      ctx: sized.ctx,
-      w: sized.w,
-      h: sized.h,
-      planes,
-      cam,
-      focus,
-      hoverId,
-      now,
-      rot: ROT,
-    });
-  }
-  requestAnimationFrame(loop);
-}
-
-function canvasLocal(ev: PointerEvent | MouseEvent) {
-  const rect = canvas.getBoundingClientRect();
-  return { x: ev.clientX - rect.left, y: ev.clientY - rect.top, w: rect.width, h: rect.height };
-}
-
 canvas.addEventListener("pointermove", (ev) => {
-  const { x, y, w, h } = canvasLocal(ev);
-  const hit = hitTestPlane(x, y, planes, w, h, cam, ROT);
-  hoverId = hit?.id ?? null;
-  canvas.style.cursor = hit ? "pointer" : "default";
-});
-canvas.addEventListener("pointerleave", () => {
-  hoverId = null;
-  canvas.style.cursor = "default";
+  const hit = world.pick(ev.clientX, ev.clientY);
+  canvas.style.cursor = hit ? "pointer" : "grab";
 });
 canvas.addEventListener("click", (ev) => {
-  const { x, y, w, h } = canvasLocal(ev);
-  const hit = hitTestPlane(x, y, planes, w, h, cam, ROT);
-  if (hit) startFollow(hit.flightNumber);
+  const hit = world.pick(ev.clientX, ev.clientY);
+  if (hit) startFollow(hit);
 });
 
 sheetToggle.addEventListener("click", () => setSheet(!sheetOpen));
 backdrop.addEventListener("click", () => setSheet(false));
-setTimeout(() => hideHint(), 10000);
+window.addEventListener("resize", () => world.resize());
+setTimeout(() => hideHint(), 12000);
 
 load().catch((err) => {
   meta.textContent = "快照载入失败";

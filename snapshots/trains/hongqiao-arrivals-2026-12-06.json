@@ -1,0 +1,84 @@
+{
+  "label": "模拟",
+  "station": "上海虹桥",
+  "stationCodeHint": "AOH",
+  "capturedNote": "静态公开时刻表摘录，非实时、非 12306 接口。仅供沙盘火车进站模拟。",
+  "timezone": "Asia/Shanghai",
+  "date": "2026-12-06",
+  "sources": [
+    {
+      "name": "携程高铁时刻（北京南→上海虹桥）",
+      "url": "https://trains.ctrip.com/TrainBooking/beijing-shanghaihongqiao/gaotie/"
+    },
+    {
+      "name": "Trip.com live departures/arrivals · shanghai-hongqiao",
+      "url": "https://us.trip.com/trains/china/live-departures-arrivals/shanghai-hongqiao/"
+    },
+    {
+      "name": "去哪儿火车票 G15",
+      "url": "https://train.qunar.com/train/timetable/G15"
+    },
+    {
+      "name": "去哪儿火车票 G11",
+      "url": "https://train.qunar.com/train/timetable/G11"
+    }
+  ],
+  "featured": "G15",
+  "arrivals": [
+    {
+      "trainNumber": "G15",
+      "from": "北京南",
+      "to": "上海虹桥",
+      "arrPlan": "16:38",
+      "depPlan": "12:00",
+      "duration": "4时38分",
+      "kind": "高铁",
+      "platformHint": "11",
+      "source": "ctrip"
+    },
+    {
+      "trainNumber": "G745",
+      "from": "北京南",
+      "to": "上海虹桥",
+      "arrPlan": "18:21",
+      "depPlan": "12:21",
+      "duration": "6时0分",
+      "kind": "高铁",
+      "platformHint": "7",
+      "source": "ctrip"
+    },
+    {
+      "trainNumber": "G19",
+      "from": "北京南",
+      "to": "上海虹桥",
+      "arrPlan": "18:32",
+      "depPlan": "14:00",
+      "duration": "4时32分",
+      "kind": "高铁",
+      "platformHint": "5",
+      "source": "ctrip"
+    },
+    {
+      "trainNumber": "G747",
+      "from": "北京南",
+      "to": "上海虹桥",
+      "arrPlan": "18:58",
+      "depPlan": "12:47",
+      "duration": "6时11分",
+      "kind": "高铁",
+      "platformHint": "9",
+      "source": "ctrip"
+    },
+    {
+      "trainNumber": "G11",
+      "from": "北京南",
+      "to": "上海虹桥",
+      "arrPlan": "14:39",
+      "depPlan": "10:03",
+      "duration": "4时36分",
+      "kind": "高铁",
+      "platformHint": "6",
+      "source": "qunar"
+    }
+  ]
+}
