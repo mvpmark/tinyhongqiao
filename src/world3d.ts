@@ -468,56 +468,56 @@ function addStation(scene: THREE.Scene) {
   const x = LAYOUT.railway.x;
   const t15 = LAYOUT.trackX;
   const t11 = LAYOUT.platformX;
+  const mid = (t15 + t11) / 2;
 
-  // 候车厅放在股道东侧、朝向交通中心，不再用实心体块把列车包住
-  const hallX = x + 38;
-  const hall = box(20, 14, 140, 0x9aa4b0, { metal: 0.35, rough: 0.3, emissive: 0xffe0c0, eInt: 0.1 });
-  hall.position.set(hallX, 7.2, 0);
+  // 候车厅只占股道东侧一小段，浅色，避免再变成挡视线的棕色体块
+  const hallX = x + 42;
+  const hall = box(16, 11, 72, 0xb9c3ce, { metal: 0.28, rough: 0.38, emissive: 0xffe0c0, eInt: 0.08 });
+  hall.position.set(hallX, 5.7, 48);
   scene.add(hall);
-  const hallRoof = box(26, 1.0, 148, 0x5c4038, { rough: 0.55 });
-  hallRoof.position.set(hallX, 14.6, 0);
+  const hallRoof = box(20, 0.7, 78, 0x8a6e62, { rough: 0.55 });
+  hallRoof.position.set(hallX, 11.5, 48);
   scene.add(hallRoof);
 
   for (const tx of [t15, t11]) {
-    const track = box(3.2, 0.2, 280, 0x2a2a2e, { rough: 0.8 });
+    const track = box(3.2, 0.2, 300, 0x2a2a2e, { rough: 0.8 });
     track.position.set(tx, 0.2, 0);
     scene.add(track);
     for (const dx of [-0.8, 0.8]) {
-      const rail = box(0.18, 0.16, 280, 0x8a9198, { metal: 0.7, rough: 0.35 });
+      const rail = box(0.18, 0.16, 300, 0x9aa3aa, { metal: 0.7, rough: 0.35 });
       rail.position.set(tx + dx, 0.36, 0);
       scene.add(rail);
     }
   }
-  const mid = (t15 + t11) / 2;
-  const plat = box(8.5, 0.7, 200, 0xcfc6bb, { rough: 0.7 });
+  const plat = box(8.5, 0.7, 210, 0xcfc6bb, { rough: 0.7 });
   plat.position.set(mid, 0.55, 0);
   scene.add(plat);
-  const platW = box(6, 0.7, 200, 0xcfc6bb, { rough: 0.7 });
+  const platW = box(6, 0.7, 210, 0xcfc6bb, { rough: 0.7 });
   platW.position.set(t15 - 6, 0.55, 0);
   scene.add(platW);
 
-  // 开敞雨棚：柱子 + 高屋顶，两端和侧面留空，俯视和跟车都能看到股道与列车
-  for (let z = -96; z <= 96; z += 24) {
-    for (const cx of [t15 - 10, t11 + 10]) {
-      const col = box(1.6, 14, 1.6, 0x6d5c56, { rough: 0.6 });
-      col.position.set(cx, 7.2, z);
+  // 高而镂空的雨棚：细梁 + 间隔，俯视和跟车都能直接看到股道与两趟车
+  const colH = 22;
+  for (let z = -108; z <= 108; z += 18) {
+    for (const cx of [t15 - 9, t11 + 9]) {
+      const col = box(1.2, colH, 1.2, 0x8a7a72, { metal: 0.25, rough: 0.55 });
+      col.position.set(cx, colH / 2 + 0.2, z);
       scene.add(col);
     }
-  }
-  for (const tx of [t15, t11]) {
-    const leaf = box(18, 0.9, 210, 0x6a4a40, { rough: 0.55 });
-    leaf.position.set(tx, 16.4, 0);
-    scene.add(leaf);
-  }
-  // 雨棚两端的门式框，标出进站口，中间仍是空的
-  for (const z of [-108, 108]) {
-    const lintel = box(36, 1.1, 2.2, 0x6a4a40, { rough: 0.55 });
-    lintel.position.set((t15 + t11) / 2, 16.4, z);
-    scene.add(lintel);
+    // 横梁
+    const beam = box(t11 - t15 + 20, 0.7, 1.4, 0x8a6e62, { rough: 0.5 });
+    beam.position.set(mid, colH + 0.4, z);
+    scene.add(beam);
+    // 短屋面板，梁与梁之间留空
+    for (const tx of [t15, t11]) {
+      const slat = box(11, 0.35, 7, 0x9a7b6c, { rough: 0.55 });
+      slat.position.set(tx, colH + 0.9, z);
+      scene.add(slat);
+    }
   }
 
   const tag = labelSprite("虹桥火车站", "#fff4e8", 44, 10);
-  tag.position.set(x, 22, 0);
+  tag.position.set(mid, colH + 6, 0);
   scene.add(tag);
 }
 
@@ -800,15 +800,15 @@ export function createWorld(canvas: HTMLCanvasElement): World3D {
         const behind = clip.object.position.clone();
         const back = new THREE.Vector3(0, 0, -1).applyQuaternion(clip.object.quaternion);
         if (clip.info.kind === "train") {
-          // 侧面 3/4 拉开，避免钻进雨棚屋顶；从东侧看清车身涂装
-          behind.add(back.multiplyScalar(72));
-          behind.x += 42;
-          behind.y = clip.object.position.y + 26;
-          camera.position.lerp(behind, 0.06);
+          // 更靠东、略低，从开敞侧看车身，视线不穿过雨棚板
+          behind.add(back.multiplyScalar(56));
+          behind.x += 68;
+          behind.y = clip.object.position.y + 14;
+          camera.position.lerp(behind, 0.08);
           const tgt = clip.object.position.clone();
-          tgt.y += 3;
-          tgt.x -= 2;
-          controls.target.lerp(tgt, 0.08);
+          tgt.y += 2.4;
+          tgt.x += 2;
+          controls.target.lerp(tgt, 0.1);
         } else {
           behind.add(back.multiplyScalar(48));
           behind.y += 22;
