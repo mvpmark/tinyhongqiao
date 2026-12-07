@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>虹桥专注航班 · 飞机番茄钟</title>
+<meta name="description" content="给手头的事派一架飞机：起飞、专注、抵达，然后留一句下一步。">
+<meta name="theme-color" content="#101d24"><link rel="stylesheet" href="/focus/focus.css"><script type="module" src="/focus/focus.mjs"></script></head>
+<body><header class="top"><a href="/" class="back">← 微缩虹桥</a><span class="wordmark">TINY HONGQIAO <b> / </b> FOCUS</span></header>
+<main>
+  <section class="flight" aria-label="专注航程">
+    <div class="hero">
+      <div class="meta"><span class="signal"></span> 虹桥专注航班 <span class="serial">THQ / 01</span></div>
+      <h1>给手头的事<br>派一架飞机</h1>
+      <p id="tagline">从虹桥起飞。落地再休息。</p>
+    </div>
+    <div class="instrument">
+      <p id="phase" aria-live="polite">准备起飞</p>
+      <div id="time" role="timer" aria-label="剩余时间">25:00</div>
+      <p id="flight-task" class="task-text" hidden></p>
+    </div>
+    <svg class="sky" viewBox="0 0 820 260" aria-hidden="true">
+      <defs>
+        <linearGradient id="land" x2="0" y2="1"><stop stop-color="#54857e"/><stop offset="1" stop-color="#263d42"/></linearGradient>
+        <linearGradient id="line"><stop stop-color="#9ec8bf"/><stop offset=".52" stop-color="#ffcd7e"/><stop offset="1" stop-color="#bdf5d0"/></linearGradient>
+        <pattern id="dots" patternUnits="userSpaceOnUse" width="30" height="30"><circle cx="2" cy="2" r="1" fill="#c5f5eb" opacity=".28"/></pattern>
+      </defs>
+      <rect width="820" height="260" fill="url(#dots)" opacity=".62"/>
+      <g fill="none" stroke="#5a969080" stroke-width="1">
+        <path d="M-80 193C128 136 190 212 410 190S629 48 890 141"/><path d="M-80 208C128 151 190 227 410 205S629 63 890 156"/>
+        <path d="M-80 223C128 166 190 242 410 220S629 78 890 171"/><path d="M-80 238C128 181 190 257 410 235S629 93 890 186"/>
+      </g>
+      <g opacity=".95">
+        <path d="M8 212L151 160L306 203L164 259Z" fill="url(#land)" stroke="#517775"/>
+        <path d="M22 209L162 173L183 179L44 217Z" fill="#0b222c" stroke="#83a9a9"/>
+        <path d="M36 212L170 176" fill="none" stroke="#d1ded4" stroke-dasharray="8 7"/>
+        <path d="M130 195L198 175L234 185L164 206Z" fill="#b3bcab"/><path d="M130 195V206L164 217V206Z" fill="#687e77"/><path d="M164 206L234 185V196L164 217Z" fill="#859b92"/>
+        <path d="M195 209L220 202M209 213L233 205M225 218L250 210" stroke="#9fafaa"/>
+        <path d="M650 223L755 186L818 202L712 240Z" fill="url(#land)" stroke="#517775"/>
+        <path d="M657 223L757 192L771 196L672 228Z" fill="#0b222c" stroke="#83a9a9"/><path d="M667 225L765 194" fill="none" stroke="#d1ded4" stroke-dasharray="7 6"/>
+      </g>
+      <path id="route" d="M86 194 L129 182 C191 161 216 99 279 92 C413 69 541 86 603 140 C653 184 674 200 721 201 L767 189" fill="none" stroke="url(#line)" stroke-opacity=".22" stroke-width="2.6" stroke-dasharray="5 7"/>
+      <path id="trail" d="M86 194 L129 182 C191 161 216 99 279 92 C413 69 541 86 603 140 C653 184 674 200 721 201 L767 189" fill="none" stroke="url(#line)" stroke-width="3" pathLength="1" stroke-dasharray="0 1"/>
+      <g id="plane" fill="#fff5d9" stroke="#162d36" stroke-width="1.1">
+        <path d="M18 0c-2.6-2.2-6.2-3.1-10.5-3L2-3l-9-9h-5l5 9-9 1-5-4-2 1 2 5-2 5 2 1 5-4 9 1-5 9h5l9-9h5.5c4.3.1 7.9-.8 10.5-3z"/>
+        <circle cx="13" cy="0" r="1.6" fill="#ffd48d" stroke="none"/>
+      </g>
+    </svg>
+    <ol class="route-labels" aria-label="航程阶段"><li id="stage-start">01 <b>起飞</b></li><li id="stage-cruise">02 <b>巡航</b></li><li id="stage-end">03 <b>抵达</b></li></ol>
+  </section>
+  <section class="pass">
+    <div class="strip">BOARDING PASS <span>ORIGIN / SHA</span></div>
+    <div class="pass-body">
+      <form id="setup">
+        <p class="eyebrow">一张专注登机牌</p>
+        <h2>这趟想做什么？</h2>
+        <label for="task">任务</label>
+        <input id="task" maxlength="80" required placeholder="比如：写完公众号开头">
+        <div class="fields">
+          <label for="focus-min">专注 · 分钟<input id="focus-min" type="number" min="1" max="120" step="1" value="25" required></label>
+          <label for="rest-min">休息 · 分钟<input id="rest-min" type="number" min="1" max="60" step="1" value="5" required></label>
+        </div>
+        <p id="setup-error" class="notice" role="alert" hidden>请填一个任务，再设置有效的专注与休息时间。</p>
+        <button type="submit" class="primary">起飞专注 <span aria-hidden="true">↗</span></button>
+      </form>
+      <div id="flight-actions" hidden>
+        <p class="eyebrow" id="flight-kicker"></p>
+        <h2 id="action-title"></h2><p id="action-description" class="muted"></p>
+        <div class="buttons"><button id="operate" class="primary" type="button"></button><button id="abort" class="quiet" type="button" hidden>结束本次</button></div>
+        <div class="confirm" id="confirm-end" hidden><p>本段未完成，不会生成新的航程卡。确定结束？</p><button id="abort-confirm" class="quiet" type="button">确定结束</button> <button id="abort-back" class="quiet" type="button">继续保留</button></div>
+      </div>
+      <section id="card" class="card" aria-labelledby="card-title" hidden>
+        <p class="eyebrow">航程记录 <span id="card-time"></span></p>
+        <h3 id="card-title"></h3>
+        <p id="card-note" class="note" hidden></p>
+        <form id="next-form" hidden><label for="next-step">下次先做哪一步？</label><textarea id="next-step" rows="2" maxlength="140" placeholder="比如：先写引入的第一段"></textarea><button class="quiet" type="submit">保存下一步</button><span id="saved" role="status"></span></form>
+        <button id="continue" class="quiet" type="button" hidden>继续上次任务 ↗</button>
+      </section>
+      <p id="storage-warning" class="notice" hidden>此浏览器无法保存。计时仍可用，但刷新会丢失本次进度。</p>
+    </div>
+  </section>
+</main>
+<footer>专注演示航线，与实时航班、原站推演无关。<br>记录只保存在这个浏览器。切回页面会恢复倒计时；锁屏、关页不保证到点提醒。</footer>
+</body></html>

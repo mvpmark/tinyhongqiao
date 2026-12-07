@@ -25,6 +25,9 @@
   .panel { position: fixed; background: var(--card); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
   #hud { left: 14px; top: 14px; width: 292px; padding: 14px 16px 12px; }
   #hud h1 { margin: 0; font-size: 19px; letter-spacing: 1px; font-weight: 700; }
+  #focus-link { position:absolute; top:13px; right:10px; display:inline-flex; align-items:center; padding:4px 6px; border:1px solid var(--line); border-radius:4px; background:var(--card); color:var(--acc); text-decoration:none; font-size:11px; font-weight:650; white-space:nowrap; }
+  #focus-link:focus-visible, #focus-link:hover { border-color:var(--acc); }
+  @media (max-width:350px) { #hud h1 span { display:none; } }
   #hud h1 span { font: 600 10px/1 "SF Mono", Menlo, monospace; letter-spacing: 2px; color: var(--mute); margin-left: 6px; }
   #hud .sub { color: var(--mute); font-size: 11.5px; margin-top: 3px; }
   #clock { font: 600 34px/1 "SF Mono", Menlo, Consolas, monospace; margin: 10px 0 2px; letter-spacing: 1px; }
@@ -87,6 +90,7 @@
 <div id="labels"></div>
 <div id="hud" class="panel">
   <h1>微缩虹桥<span>TINY HONGQIAO</span></h1>
+  <a id="focus-link" href="/focus/" target="_blank" rel="noopener">✈ 专注航班</a>
   <div class="sub">上海虹桥机场 ZSSS · 虹桥高铁站 · 航班与列车时刻驱动的 3D 模拟</div>
   <div id="clock">--:--<small>北京时间</small></div>
   <div class="more">
@@ -108,7 +112,7 @@
   <div class="seg" id="mode"><button data-v="tv">巡游</button><button data-v="lb" class="on">标签</button></div>
 </div>
 <div id="credit">航班数据：飞常准 VariFlight 快照 2026-12-06 16:53 · 列车时刻：12306 周日时刻表（2026-12-13）· 站台、车型、编组与机型涂装为程序化示意 · 地图数据 © OpenStreetMap 贡献者</div>
-<div id="loading"><b>微缩虹桥</b><span id="ld">正在搭建机场与高铁站…</span></div>
+<div id="loading"><b>微缩虹桥</b><span id="ld">正在搭建机场与高铁站…</span><a href="/focus/" style="color:var(--acc)" target="_blank" rel="noopener">打开专注航班 ↗</a></div>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
