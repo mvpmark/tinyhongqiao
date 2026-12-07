@@ -5,3 +5,5 @@ shots
 osm/*.osm
 .vercel
 __pycache__
+src/data/trains.gen.json
+snapshots/12306-*/cache.json

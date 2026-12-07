@@ -124,6 +124,9 @@ export function pointInPoly(p, ring) {
 const polyArea = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(a / 2); };
 function bbox(r) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of r) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } return [x0, x1, z0, z1]; }
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// OSM features drawn by station.js instead of the generic layers (HSR island platforms, canopy and station-hall footprints)
+export const STATION_PLATFORMS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+export const STATION_BUILDINGS = [68, 107, 162];
 
 // ---------------------------------------------------------------------------
 // Buildings: custom lambert-ish shader with procedural windows that light up at night.
@@ -255,7 +258,7 @@ export function buildWorld(osm, scene) {
     green.poly(g.ring, g.holes, c, 0.9);
   }
   for (const p of osm.parking) green.poly(p.ring, p.holes, '#cdc9c1', 0.3);
-  for (const p of osm.platforms) green.poly(p.ring, p.holes, '#d9d5cd', 0.2);
+  osm.platforms.forEach((p, i) => { if (!STATION_PLATFORMS.includes(i)) green.poly(p.ring, p.holes, '#d9d5cd', 0.2); });
   group.add(green.mesh(-95));
 
   const water = new Flat();
@@ -283,10 +286,6 @@ export function buildWorld(osm, scene) {
     if (w >= 10) roadLights.push(r.p);
   }
   group.add(roads.mesh(-88));
-  const rail = new Flat();
-  for (const r of osm.rail) { if (r.tunnel === 'yes' || r.railway === 'subway') continue; rail.ribbon(r.p, 4.2, '#b9ada0', 0.4); }
-  for (const r of osm.rail) { if (r.tunnel === 'yes' || r.railway === 'subway') continue; rail.ribbon(r.p, 1.6, '#6e6158', 0, false); }
-  group.add(rail.mesh(-87));
   group.add(roadsTop.mesh(-86));
 
   // ---- aprons / taxiways / runways ----
@@ -397,7 +396,7 @@ export function buildWorld(osm, scene) {
   // ---- buildings ----
   const solid = new Solid();
   const shadowSolid = [];
-  for (const b of osm.buildings) {
+  for (const [bi, b] of osm.buildings.entries()) {
     const t = b.tags; const area = polyArea(b.ring); if (area < 25) continue;
     let h = parseFloat(t.height) || (t['building:levels'] ? +t['building:levels'] * 3.3 : 0);
     if (!h) h = area > 6000 ? 16 + rnd() * 10 : area > 1500 ? 12 + rnd() * 14 : 8 + rnd() * 10;
@@ -408,6 +407,7 @@ export function buildWorld(osm, scene) {
         : new THREE.Color().setHSL(0.55 + rnd() * 0.08, 0.08 + rnd() * 0.1, 0.72 + rnd() * 0.12);
     const roofC = wallC.clone().offsetHSL(0, -0.05, 0.06);
     const win = kind === 'industrial' || kind === 'warehouse' || kind === 'roof' ? 0 : (h > 40 ? 2 : 1);
+    if (STATION_BUILDINGS.includes(bi)) continue;
     solid.prism(b.ring, h, wallC, roofC, win, t.min_height ? +t.min_height : 0);
   }
   // terminals, hangars

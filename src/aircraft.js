@@ -316,11 +316,11 @@ function buildGear(T) {
 }
 
 // ---------- materials with haze ----------
-function hazeify(m, scale = 1.45) {
+export function hazeify(m, scale = 1.45) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uHaze: U.uHaze, uHazeC: U.uHazeC, uHazeR: U.uHazeR });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWpH;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWpH = (modelMatrix*vec4(transformed,1.)).xyz;');
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 hp_ = vec4(transformed,1.);\n#ifdef USE_INSTANCING\nhp_ = instanceMatrix*hp_;\n#endif\nvWpH = (modelMatrix*hp_).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWpH; uniform vec3 uHaze; uniform vec2 uHazeC; uniform vec2 uHazeR;`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>

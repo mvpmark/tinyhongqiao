@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import * as esbuild from 'esbuild';
+import { entriesFromFixture } from './src/trainplan.js';
 
 const root = path.dirname(new URL(import.meta.url).pathname);
 const out = path.join(root, 'dist');
@@ -39,6 +40,12 @@ function buildFlights() {
   return { capturedAt: batch.capturedAt, batchId: batch.id, dep, arr, details, tracks, weather, overview, trains };
 }
 
+// ---- Hongqiao HSR timetable from the 12306 MCP fixture, trimmed to the simulated window (the raw route cache stays out of the bundle) ----
+function buildTrains() {
+  const fix = readJSON('snapshots/12306-2026-12-13/trains.json');
+  return { source: fix.source, date: fix.date, entries: entriesFromFixture(fix, 15.5 * 3600, 21.8 * 3600) };
+}
+
 function copyDir(src, dst) {
   if (!fs.existsSync(src)) return;
   fs.mkdirSync(dst, { recursive: true });
@@ -53,6 +60,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(root, 'src/data'), { recursive: true });
 fs.writeFileSync(path.join(root, 'src/data/flights.gen.json'), JSON.stringify(buildFlights()));
+fs.writeFileSync(path.join(root, 'src/data/trains.gen.json'), JSON.stringify(buildTrains()));
 copyDir(path.join(root, 'public'), out);
 fs.copyFileSync(path.join(root, 'src/index.html'), path.join(out, 'index.html'));
 

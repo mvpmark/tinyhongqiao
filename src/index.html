@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ctext y=%2214%22 font-size=%2214%22%3E✈%3C/text%3E%3C/svg%3E">
 <title>微缩虹桥 · Tiny Hongqiao</title>
-<meta name="description" content="上海虹桥国际机场的 3D 微缩模型：按飞常准航班时刻表实时模拟进近、着陆、滑行、推出与起飞。">
+<meta name="description" content="上海虹桥机场与虹桥高铁站的 3D 微缩模型：按飞常准航班时刻模拟飞机进近、着陆、滑行与起飞，按 12306 列车时刻模拟动车组进站、停靠与出站。">
 <style>
   :root { --ink: #1d2126; --mute: #6b7178; --card: rgba(255,255,255,0.92); --line: rgba(20,25,30,0.12); --acc: #c8102e; }
   * { box-sizing: border-box; }
@@ -18,6 +18,10 @@
   .lb.sel { background: #1d2126; color: #fff; border-color: #1d2126; }
   .lb.sel small { color: #c9ced4; }
   .lb.air { border-color: rgba(200,16,46,0.5); }
+  .lb.tr { border-color: rgba(31,138,91,0.6); }
+  .lb.tr.stop { color: #3b4249; }
+  .lb.tr.sel { background: #1d2126; color: #fff; border-color: #1d2126; }
+  .lb.place { background: rgba(29,33,38,0.86); color: #fff; border-color: rgba(29,33,38,0.9); font: 600 11px/1.25 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 1.5px; padding: 2px 8px; }
   .panel { position: fixed; background: var(--card); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
   #hud { left: 14px; top: 14px; width: 292px; padding: 14px 16px 12px; }
   #hud h1 { margin: 0; font-size: 19px; letter-spacing: 1px; font-weight: 700; }
@@ -28,19 +32,22 @@
   .row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 12px; }
   .row b { font-weight: 600; }
   .row .k { color: var(--mute); }
-  #up { margin-top: 6px; }
-  #up .f { display: grid; grid-template-columns: 16px 62px 1fr 44px; gap: 4px; font-size: 12px; padding: 2px 0; align-items: center; cursor: pointer; }
-  #up .f:hover { color: var(--acc); }
-  #up .f i { font-style: normal; color: var(--mute); font-size: 11px; }
-  #up .f .t { text-align: right; font-family: "SF Mono", Menlo, monospace; }
+  #up, #tup { margin-top: 6px; }
+  #tup { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+  #tup:empty { display: none; }
+  #up .f, #tup .f { display: grid; grid-template-columns: 16px 62px 1fr 44px; gap: 4px; font-size: 12px; padding: 2px 0; align-items: center; cursor: pointer; }
+  #up .f:hover, #tup .f:hover { color: var(--acc); }
+  #up .f i, #tup .f i { font-style: normal; color: var(--mute); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #up .f .t, #tup .f .t { text-align: right; font-family: "SF Mono", Menlo, monospace; }
   .tag { display: inline-block; width: 14px; height: 14px; border-radius: 3px; font-size: 10px; line-height: 14px; text-align: center; color: #fff; }
   .tag.a { background: #2f6db5; } .tag.d { background: #d06b1f; }
+  .tag.ta { background: #1f8a5b; } .tag.td { background: #7b4bb5; }
   #bar { left: 50%; transform: translateX(-50%); bottom: 14px; padding: 8px 10px; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .seg button { border: 0; background: transparent; padding: 5px 9px; font: inherit; font-size: 12px; cursor: pointer; color: var(--ink); }
   .seg button + button { border-left: 1px solid var(--line); }
   .seg button.on { background: var(--ink); color: #fff; }
-  #slider { width: 220px; accent-color: #1d2126; }
+  #slider { width: 170px; accent-color: #1d2126; }
   #tlab { font: 600 12px "SF Mono", Menlo, monospace; min-width: 40px; }
   #card { right: 14px; top: 14px; width: 300px; padding: 0 0 12px; display: none; overflow: hidden; }
   #card .hd { padding: 12px 14px 8px; display: flex; justify-content: space-between; align-items: flex-start; }
@@ -49,6 +56,7 @@
   #card .x { cursor: pointer; border: 0; background: none; font-size: 18px; color: var(--mute); line-height: 1; }
   #card .route { display: flex; align-items: center; gap: 8px; padding: 2px 14px 8px; font-size: 15px; font-weight: 600; }
   #card .route .ar { flex: 1; height: 1px; background: var(--line); position: relative; }
+  #card .route.tr .ar::after { content: "🚄"; }
   #card .route .ar::after { content: "✈"; position: absolute; left: 50%; top: -9px; font-size: 12px; transform: translateX(-50%); color: var(--mute); background: var(--card); padding: 0 3px; }
   #card .ph { margin: 0 14px 6px; padding: 6px 8px; background: #f1efe9; border-radius: 4px; font-size: 12px; display: flex; justify-content: space-between; }
   #card .kv { padding: 0 14px; }
@@ -57,15 +65,15 @@
   #card .btns { padding: 8px 14px 0; display: flex; gap: 8px; }
   .btn { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 12px; }
   .btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-  #credit { position: fixed; right: 12px; bottom: 10px; max-width: min(300px, calc(50vw - 390px)); font-size: 10.5px; color: rgba(40,45,50,0.7); text-align: right; pointer-events: auto; }
+  #credit { position: fixed; right: 12px; bottom: 10px; max-width: min(300px, calc(50vw - 450px)); font-size: 10.5px; color: rgba(40,45,50,0.7); text-align: right; pointer-events: auto; }
   #credit a { color: inherit; }
   #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; background: #e9e4d8; z-index: 10; transition: opacity .6s; font-size: 13px; color: var(--mute); }
   #loading b { font-size: 22px; color: var(--ink); letter-spacing: 2px; }
   body.night #credit { color: rgba(220,225,235,0.6); }
-  @media (max-width: 1180px) { #credit { display: none; } }
+  @media (max-width: 1280px) { #credit { display: none; } }
   @media (max-width: 760px) {
     #hud { width: auto; right: 14px; padding: 10px 12px; }
-    #hud .more, #up { display: none; }
+    #hud .more, #up, #tup { display: none; }
     #clock { font-size: 26px; margin: 6px 0 0; }
     #bar { width: calc(100% - 20px); bottom: 10px; overflow-x: auto; justify-content: flex-start; }
     #slider { width: 140px; }
@@ -79,25 +87,28 @@
 <div id="labels"></div>
 <div id="hud" class="panel">
   <h1>微缩虹桥<span>TINY HONGQIAO</span></h1>
-  <div class="sub">上海虹桥国际机场 ZSSS · 航班时刻驱动的 3D 模拟</div>
+  <div class="sub">上海虹桥机场 ZSSS · 虹桥高铁站 · 航班与列车时刻驱动的 3D 模拟</div>
   <div id="clock">--:--<small>北京时间</small></div>
   <div class="more">
     <div class="row"><span class="k">天气</span><b id="wx">—</b></div>
     <div class="row"><span class="k">跑道</span><b id="rwy">北向运行 · 36R 着陆 / 36L 起飞</b></div>
-    <div class="row"><span class="k">场面</span><b id="cnt">—</b></div>
+    <div class="row"><span class="k">机场</span><b id="cnt">—</b></div>
+    <div class="row"><span class="k">高铁站</span><b id="tcnt">—</b></div>
     <div class="row"><span class="k">今日</span><b id="ov">—</b></div>
   </div>
   <div id="up"></div>
+  <div id="tup"></div>
 </div>
 <div id="card" class="panel"></div>
 <div id="bar" class="panel">
   <div class="seg" id="spd"><button data-v="1">1×</button><button data-v="4" class="on">4×</button><button data-v="15">15×</button><button data-v="60">60×</button></div>
   <input id="slider" type="range" min="0" max="1" step="0.0005" value="0"><span id="tlab">16:53</span>
+  <div class="seg" id="view"><button data-v="air" class="on">机场</button><button data-v="rail">高铁站</button></div>
   <div class="seg" id="sky"><button data-v="auto" class="on">自动</button><button data-v="day">白天</button><button data-v="dusk">黄昏</button><button data-v="night">夜晚</button></div>
   <div class="seg" id="mode"><button data-v="tv">巡游</button><button data-v="lb" class="on">标签</button></div>
 </div>
-<div id="credit">航班数据：飞常准 VariFlight 快照 2026-12-06 16:53 · 地图数据 © OpenStreetMap 贡献者 · 机型与涂装为程序化示意</div>
-<div id="loading"><b>微缩虹桥</b><span id="ld">正在搭建机场…</span></div>
+<div id="credit">航班数据：飞常准 VariFlight 快照 2026-12-06 16:53 · 列车时刻：12306 周日时刻表（2026-12-13）· 站台、车型、编组与机型涂装为程序化示意 · 地图数据 © OpenStreetMap 贡献者</div>
+<div id="loading"><b>微缩虹桥</b><span id="ld">正在搭建机场与高铁站…</span></div>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
