@@ -16,14 +16,16 @@ export function makeScene(canvas) {
   const world = buildWorld(osm, scene);
   applyPreset(preset('day'), { sun, hemi, scene, renderer });
   // Use the airport's daytime lighting for a legible focus camera.
-  let aircraft, cfg, w, h;
+  let aircraft, cfg, w, h, groupZoom=0, dx=0, dz=0;
+  const surrounding=new Map();
   function setAircraft(model) {
     if (cfg === model) return;
     aircraft?.dispose();
+    for(const o of surrounding.values())o.dispose();surrounding.clear();
     aircraft = new Aircraft3D(model.type, model.airline, model.special, model.reg);
     scene.add(aircraft.root); cfg = model;
   }
-  function draw(frame) {
+  function draw(frame, traffic) {
     if (!aircraft) return;
     const cw = canvas.clientWidth, ch = canvas.clientHeight;
     if (!cw || !ch) return;
@@ -34,10 +36,24 @@ export function makeScene(canvas) {
     }
     const [, , x,y,z,hd,pitch,roll,gear] = frame;
     aircraft.set(x,y,z,hd,pitch,roll,gear);
+    let nearby;
+    if(traffic){
+      const key=traffic.model;
+      if(!surrounding.has(key)){
+        const other=new Aircraft3D(key.type,key.airline,key.special,key.reg);
+        surrounding.set(key,other);scene.add(other.root);
+      }
+      nearby=surrounding.get(key);nearby.set(...traffic.values);
+    }
+    for(const o of surrounding.values())o.root.visible=o===nearby;
+    const wide=frame[1]===4||frame[1]===5?1:0;
+    groupZoom+=(wide-groupZoom)*.16;
     const side = camera.aspect < 1.15 ? 130 : 155;
+    dx+=((traffic?(traffic.values[0]-x)*.38:0)-dx)*.18;
+    dz+=((traffic?(traffic.values[2]-z)*.38:0)-dz)*.18;
     const lead = frame[1] >= 6 ? 12 : 0;
-    camera.position.set(x+side,y+125,z+175);
-    camera.lookAt(x+Math.sin(hd)*lead,y+2,z-Math.cos(hd)*lead);
+    camera.position.set(x+dx+side+220*groupZoom,y+125+235*groupZoom,z+dz+175+180*groupZoom);
+    camera.lookAt(x+dx+Math.sin(hd)*lead,y+2,z+dz-Math.cos(hd)*lead);
     renderer.render(scene,camera);
   }
   return { setAircraft, draw };
@@ -46,7 +62,7 @@ export function makeScene(canvas) {
 export function makeMap(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No canvas');
-  return { setAircraft() {}, draw(f) {
+  return { setAircraft() {}, draw(f,traffic) {
     const w=canvas.clientWidth, h=canvas.clientHeight;
     if (!w || !h) return;
     canvas.width=w; canvas.height=h;
@@ -61,6 +77,7 @@ export function makeMap(canvas) {
     for (const a of osm.aprons) line(a.ring,'#436165',0,true);
     for (const t of osm.taxiways) line(t.ids.map(i=>osm.nodes[i]),'#83a6a3',3);
     for (const r of osm.runways) line(r.ids.map(i=>osm.nodes[i]),'#a0b5af',12);
+    if(traffic){const [ox, ,oz]=traffic.values;const [px,py]=point([ox,oz]);ctx.fillStyle='#c7e9dc';ctx.beginPath();ctx.arc(px,py,5,0,2*Math.PI);ctx.fill();}
     ctx.translate(w/2,h/2);ctx.rotate(hd);ctx.scale(1+Math.min(y,50)/150,1+Math.min(y,50)/150);
     ctx.fillStyle='#ffe5a7';ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(3,-11);ctx.lineTo(4,-2);ctx.lineTo(16,7);ctx.lineTo(16,11);ctx.lineTo(4,7);ctx.lineTo(2,13);ctx.lineTo(7,18);ctx.lineTo(-7,18);ctx.lineTo(-2,13);ctx.lineTo(-4,7);ctx.lineTo(-16,11);ctx.lineTo(-16,7);ctx.lineTo(-4,-2);ctx.lineTo(-3,-11);ctx.closePath();ctx.fill();
   } };

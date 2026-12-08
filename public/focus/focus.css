@@ -15,3 +15,8 @@ footer{max-width:1250px;margin:auto;padding:12px clamp(14px,4vw,45px) 26px;color
 #setup .buttons{margin-top:15px}#setup .primary:disabled{opacity:.48;cursor:not-allowed}
 #rest-min{max-width:110px}.ticket{display:grid;gap:4px;margin-top:16px;padding:10px;background:#e7eee1;border-left:3px solid #4b7f6a;border-radius:5px;font-size:14px}.ticket span{color:#435954;font-size:12px;line-height:1.55}
 @media(max-width:790px){.runway{margin-top:15px}.flight-meta{font-size:12px}}
+
+.view-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.view-actions .quiet{color:#e0f1e8;border-color:#597775;min-height:34px;font-size:12px;padding:5px 9px}
+@media(max-width:790px){main{grid-template-columns:1fr}.pass{grid-row:1}.flight{grid-row:2}.pass:has(#setup[hidden]){grid-row:2}main:has(#setup[hidden]) .flight{grid-row:1}.pass-body{padding:14px}.pass h2{font-size:24px}}
+.flight:has(.runway[hidden]){min-height:0}.flight:not([data-phase="setup"]) .hero h1{font-size:clamp(24px,3.1vw,45px);margin-top:10px}
+@media(max-width:790px){.flight:not([data-phase="setup"]) .hero h1{font-size:24px}.flight:not([data-phase="setup"]) .hero h1 br{display:none}.flight:not([data-phase="setup"]) .hero p{display:none}}

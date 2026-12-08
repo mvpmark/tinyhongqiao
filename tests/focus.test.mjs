@@ -50,3 +50,12 @@ test('shuffle avoids immediate repeats; browser interpolation crosses north corr
   assert.equal(result[2],15);
   assert.ok(Math.abs(result[5]-Math.PI)<.001);
 });
+
+test('the push pilot keeps five minutes even when the historical segment differs',()=>{
+  const r={...fixture,kind:'push5'};
+  const s=start(blank(),{id:'push',task:'写简介',journey:r,rest:5,now:t});
+  assert.equal(s.session.deadline,t+300000);
+  assert.deepEqual(decode(JSON.stringify(s)),s);
+  assert.equal(tick(s,t+299999).session.phase,'focus');
+  assert.equal(tick(s,t+300000).session.phase,'rest');
+});

@@ -35,12 +35,44 @@ export function writeFocusReplays(flights, osm, dir) {
     if (!flightsByTime.has(d.plan)) flightsByTime.set(d.plan, []);
     flightsByTime.get(d.plan).push({ key, d, start: d.plan, samples: [] });
   }
-  const active = [], ready = [];
+  const active = [], ready = [], featured = [], take = new Map(), recorded = new Set();
+  const eligible = new Set([...flightsByTime.values()].flat().map(r=>r.d));
+  const model = p => ({type:p.type, airline:p.al, special:p.special, reg:p.reg});
+  const coords = p => [p.x,p.y,p.z,p.hd,p.pitch,p.roll,p.gear].map(round);
+  function recordFeatured() {
+    const candidates=sim.planes.filter(p=>p.phase==='push'&&p.dep&&eligible.has(p.dep)&&p.flight===p.dep&&!recorded.has(p.dep));
+    for(const p of candidates){
+      recorded.add(p.dep);
+      take.set(p.id,{d:p.dep, start:sim.t, frames:[], model:model(p), traffic:{}, nearby:[], hold:0});
+    }
+    for(const [key,r] of take){
+      const p=sim.planes.find(p=>p.id===key);
+      if(!p||sim.t-r.start>45*60){take.delete(key);continue;}
+      const t=round(sim.t-r.start);
+      const liftNow=p.phase==='climb'&&p.y>0&&!r.liftAt;
+      if(liftNow)r.liftAt=sim.t;
+      if(p.phase==='hold')r.hold+=STEP;
+      if(t%1===0||liftNow||p.phase!==r.phase){
+        r.frames.push([t,phases.indexOf(p.phase),...coords(p)]);
+        if(p.phase==='hold'||p.phase==='lineup'){
+          const q=sim.planes.filter(q=>q.id!==p.id&&['roll','rollout','taxiOut','hold','climb','lineup'].includes(q.phase)
+            &&q.y<18&&Math.hypot(q.x-p.x,q.z-p.z)<470).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+          if(q){
+            r.traffic[q.id]??=model(q);
+            r.nearby.push([t,q.id,...coords(q)]);
+          }
+        }
+      }
+      r.phase=p.phase;
+      if(r.liftAt&&sim.t>=r.liftAt+TAIL){ featured.push(r); take.delete(key); }
+    }
+  }
   function snap(r, p) {
     r.samples.push([round(sim.t - r.start), phases.indexOf(p.phase), ...[p.x,p.y,p.z,p.hd,p.pitch,p.roll,p.gear].map(round)]);
   }
   while (sim.t < T_END + TAIL) {
     sim.step(STEP);
+    recordFeatured();
     for (const r of flightsByTime.get(sim.t) || []) active.push(r);
     for (let i = active.length - 1; i >= 0; i--) {
       const r = active[i], elapsed = sim.t - r.start;
@@ -67,5 +99,24 @@ export function writeFocusReplays(flights, osm, dir) {
     return { id, fn:r.d.fn, city:r.d.city, airport:r.d.code || '', terminal:r.d.term, start:r.start, lift:r.liftAt, seconds:sd };
   });
   fs.writeFileSync(path.join(dir,'board.json'),JSON.stringify({capturedAt:flights.capturedAt, rows}));
+  // Choose three distinct destinations with a visible hold in the original simulation.
+  const matches=featured.filter(r=>r.hold>=8&&r.nearby.length>=4&&r.frames.some(f=>f[1]===3)&&r.frames.some(f=>f[1]===6))
+    .sort((a,b)=>Math.abs(a.liftAt-a.start-350)-Math.abs(b.liftAt-b.start-350));
+  const shortlist=[];
+  for(const r of matches){
+    if(shortlist.some(x=>x.d.code===r.d.code))continue;
+    shortlist.push(r);
+    if(shortlist.length===3)break;
+  }
+  if(shortlist.length!==3)throw new Error('Three replayable push / queue / lift stories required');
+  const quickRows=shortlist.map(r=>{
+    const seconds=r.liftAt-r.start;
+    const data = JSON.stringify({phases,frames:r.frames,model:r.model,traffic:r.traffic,nearby:r.nearby});
+    const id=createHash('sha256').update(data).digest('hex').slice(0,16);
+    fs.writeFileSync(path.join(dir,id+'.json'),data);
+    return {id,fn:r.d.fn,city:r.d.city,airport:r.d.code||'',terminal:r.d.term,
+      start:r.start,lift:r.liftAt,seconds,kind:'push5'};
+  });
+  fs.writeFileSync(path.join(dir,'push-board.json'),JSON.stringify({capturedAt:flights.capturedAt,rows:quickRows}));
   return rows;
 }

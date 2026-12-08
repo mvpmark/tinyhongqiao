@@ -1,3 +1,4 @@
+import { PUSH_SECONDS } from './cut.mjs';
 export const STORAGE = 'tinyhongqiao.focus.v1';
 const MIN = 60000;
 const WINDOW = { focus: [1, 120], rest: [1, 60] };
@@ -40,7 +41,7 @@ export function decode(raw) {
   if (s && typeof s.id === 'string' && typeof s.task === 'string' &&
       ['focus','paused','rest','done'].includes(s.phase) &&
       [s.deadline, s.focusMs, s.restMs].every(finite) &&
-      (!s.flight || (validFlight(s.flight) && s.focusMs===s.flight.seconds*1000)) &&
+      (!s.flight || (validFlight(s.flight) && s.focusMs===(s.flight.kind==='push5'?PUSH_SECONDS:s.flight.seconds)*1000)) &&
       s.focusMs >= MIN && s.focusMs <= 120*MIN && s.restMs >= MIN && s.restMs <= 60*MIN &&
       (s.phase !== 'paused' || (finite(s.remaining) && s.remaining > 0 && s.remaining <= s.focusMs))) next.session = s;
   if (c && typeof c.id === 'string' && typeof c.task === 'string' &&
@@ -61,7 +62,7 @@ export function tick(state, now) {
 export function start(state,{ id, task, focus, rest, now, journey }) {
   if (state.session && state.session.phase !== 'done') return state;
   const f=minutes(focus,'focus'), r=minutes(rest,'rest');
-  const ms=validFlight(journey)?journey.seconds*1000:!journey&&f?f*MIN:0;
+  const ms=validFlight(journey)?(journey.kind==='push5'?PUSH_SECONDS:journey.seconds)*1000:!journey&&f?f*MIN:0;
   if (!ms || !r || !task.trim()) return state;
   return { ...state, focus:f??state.focus, rest:r, session:{ id, task:task.trim().slice(0,80), phase:'focus',
     focusMs:ms,restMs:r*MIN,deadline:now+ms,flight:journey||null } };

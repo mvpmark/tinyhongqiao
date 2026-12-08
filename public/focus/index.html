@@ -8,12 +8,12 @@
   <section class="flight" aria-label="专注航程">
     <div class="hero">
       <div class="meta"><span class="signal"></span> 虹桥专注航班 <span class="serial">THQ / 01</span></div>
-      <h1>飞机离地前<br>只做这一件事</h1>
-      <p id="tagline">从虹桥历史时刻表抽一班，跟着它等起飞。</p>
+      <h1>给拖着没做的事<br>五分钟</h1>
+      <p id="tagline">推出机位就开工，飞机离地就休息。</p>
     </div>
     <div class="instrument">
-      <p id="phase" aria-live="polite">待抽航班</p>
-      <div id="time" role="timer" aria-label="剩余时间">--:--</div>
+      <p id="phase" aria-live="polite">准备推出</p>
+      <div id="time" role="timer" aria-label="剩余时间">05:00</div>
       <p id="flight-task" class="task-text" hidden></p>
     </div>
     <div class="runway">
@@ -23,8 +23,9 @@
         <path d="M0 116H700" stroke="#82a6a1" stroke-width="3" stroke-dasharray="26 28"/>
         <path d="M350 88l6 24 39 12v5l-37-4-4 15 12 5v3h-32v-3l12-5-4-15-37 4v-5l39-12z" fill="#ffcd7e"/>
       </svg>
-      <span id="scene-status">抽一班，看看它从哪里出发</span>
+      <span id="scene-status">正在准备一架飞机…</span>
     </div>
+    <div id="view-actions" class="view-actions" hidden><button id="quiet-view" type="button" class="quiet">收起画面</button><button id="watch-lift" type="button" class="quiet" hidden>回看起飞 · 10 秒</button></div>
     <div class="flight-meta" id="flight-meta" hidden><strong id="flight-route"></strong><span id="flight-window"></span></div>
   </section>
   <section class="pass">
@@ -35,12 +36,12 @@
         <h2>这趟想做什么？</h2>
         <label for="task">任务</label>
         <input id="task" maxlength="80" required placeholder="比如：写完公众号开头">
-        <p class="muted">先抽签，看看这一班要专注多久。点击开始后，历史时钟从计划出发时刻走到模拟离地。</p>
+        <p class="muted">今天就做一小步。点「推出机位」，飞机往后退，你开始做。</p>
         <label for="rest-min">起飞后休息 · 分钟</label>
         <input id="rest-min" type="number" min="1" max="60" step="1" value="5" required>
         <div id="ticket" class="ticket" hidden><strong id="ticket-route"></strong><span id="ticket-window"></span></div>
         <p id="setup-error" class="notice" role="alert" hidden></p>
-        <div class="buttons"><button id="draw-flight" type="button" class="quiet">随机抽一班</button><button id="begin-flight" type="submit" class="primary" disabled>开始专注</button></div>
+        <div class="buttons"><button id="begin-flight" type="submit" class="primary" disabled>推出机位 · 开始 5 分钟</button><button id="draw-flight" type="button" class="quiet">换一班</button></div>
       </form>
       <div id="flight-actions" hidden>
         <p class="eyebrow" id="flight-kicker"></p>
@@ -53,11 +54,11 @@
         <h3 id="card-title"></h3>
         <p id="card-note" class="note" hidden></p>
         <form id="next-form" hidden><label for="next-step">下次先做哪一步？</label><textarea id="next-step" rows="2" maxlength="140" placeholder="比如：先写引入的第一段"></textarea><button class="quiet" type="submit">保存下一步</button><span id="saved" role="status"></span></form>
-        <button id="continue" class="quiet" type="button" hidden>继续上次任务 ↗</button>
+        <button id="continue" class="quiet" type="button" hidden>接着做下一步 ↗</button>
       </section>
       <p id="storage-warning" class="notice" hidden>此浏览器无法保存。计时仍可用，但刷新会丢失本次进度。</p>
     </div>
   </section>
 </main>
-<footer>航班来自飞常准历史快照，离地时刻和画面由原站程序推演，不是实时航班，也不代表实际起飞时间。<br>记录只保存在这个浏览器。切回页面会恢复倒计时；锁屏、关页不保证到点提醒。</footer>
+<footer>航班来自飞常准历史快照。画面沿用原站 3D 推演并剪成 5 分钟，不是实时航班，也不代表实际起飞时间。<br>记录只保存在这个浏览器。切回页面会恢复倒计时；锁屏、关页不保证到点提醒。</footer>
 </body></html>
