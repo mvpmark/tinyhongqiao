@@ -7,6 +7,30 @@ export function minutes(value, kind) {
 }
 export const blank = () => ({ version: 1, session: null, card: null, focus:25, rest:5 });
 const finite = n => typeof n === 'number' && Number.isFinite(n);
+export function validFlight(f) {
+  return !!f && /^[a-f0-9]{16}$/.test(f.id) && typeof f.fn==='string' && typeof f.city==='string' &&
+    [f.start,f.lift,f.seconds].every(finite) && f.start>=0 && f.lift<86400 && f.lift-f.start===f.seconds &&
+    f.seconds>=60 && f.seconds<=40*60 && typeof f.date==='string';
+}
+export function choose(rows, previous, random=Math.random) {
+  const other=rows.filter(f=>f.id!==previous);
+  const pool=other.length?other:rows;
+  return pool[Math.floor(random()*pool.length)] ?? null;
+}
+export function elapsed(s,now) {
+  if (s.phase==='rest') return s.focusMs+Math.max(0,s.restMs-left(s,now));
+  if (s.phase==='done') return s.focusMs+9000;
+  return s.focusMs-left(s,now);
+}
+export function replayFrame(frames, at) {
+  let a=0,b=frames.length-1;
+  if (at>=frames[b][0]) return frames[b];
+  if (at<=frames[0][0]) return frames[0];
+  while(b-a>1) { const m=(a+b)>>1; if(frames[m][0]<=at)a=m;else b=m; }
+  const f=frames[a],g=frames[b], k=(at-f[0])/(g[0]-f[0]);
+  const angle=d=>d-Math.round(d/(2*Math.PI))*2*Math.PI;
+  return [at,f[1],...f.slice(2).map((v,i)=>v+k*(i===3?angle(g[i+2]-v):g[i+2]-v))];
+}
 export function decode(raw) {
   const o = JSON.parse(raw);
   if (!o || o.version !== 1) return blank();
@@ -16,6 +40,7 @@ export function decode(raw) {
   if (s && typeof s.id === 'string' && typeof s.task === 'string' &&
       ['focus','paused','rest','done'].includes(s.phase) &&
       [s.deadline, s.focusMs, s.restMs].every(finite) &&
+      (!s.flight || (validFlight(s.flight) && s.focusMs===s.flight.seconds*1000)) &&
       s.focusMs >= MIN && s.focusMs <= 120*MIN && s.restMs >= MIN && s.restMs <= 60*MIN &&
       (s.phase !== 'paused' || (finite(s.remaining) && s.remaining > 0 && s.remaining <= s.focusMs))) next.session = s;
   if (c && typeof c.id === 'string' && typeof c.task === 'string' &&
@@ -28,17 +53,18 @@ export function tick(state, now) {
   if (s.phase === 'focus') {
     const deadline = s.deadline + s.restMs;
     const card = state.card?.id === s.id ? state.card :
-      { id:s.id, task:s.task, note:'', landedAt:s.deadline, focusMs:s.focusMs };
+      { id:s.id, task:s.task, note:'', landedAt:s.deadline, focusMs:s.focusMs, flight:s.flight || null };
     return { ...state, card, session:{ ...s, deadline, phase:now >= deadline ? 'done' : 'rest' } };
   }
   return { ...state, session:{ ...s, phase:'done' } };
 }
-export function start(state,{ id, task, focus, rest, now }) {
+export function start(state,{ id, task, focus, rest, now, journey }) {
   if (state.session && state.session.phase !== 'done') return state;
   const f=minutes(focus,'focus'), r=minutes(rest,'rest');
-  if (!f || !r || !task.trim()) return state;
-  return { ...state, focus:f, rest:r, session:{ id, task:task.trim().slice(0,80), phase:'focus',
-    focusMs:f*MIN,restMs:r*MIN,deadline:now+f*MIN } };
+  const ms=validFlight(journey)?journey.seconds*1000:!journey&&f?f*MIN:0;
+  if (!ms || !r || !task.trim()) return state;
+  return { ...state, focus:f??state.focus, rest:r, session:{ id, task:task.trim().slice(0,80), phase:'focus',
+    focusMs:ms,restMs:r*MIN,deadline:now+ms,flight:journey||null } };
 }
 export function action(state, kind, now) {
   const o=tick(state,now), s=o.session;
@@ -61,15 +87,4 @@ export function left(s,now) {
 export function display(ms){
   const n=Math.ceil(ms/1000);
   return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-}
-function clamp(n){ return Math.max(0,Math.min(1,n)); }
-const mix=(a,b,k)=>a+(b-a)*k;
-export function flight(s,now) {
-  if(!s) return { label:'待起飞', key:'idle', u:0 };
-  if(['rest','done'].includes(s.phase))return { label:'已抵达', key:'arrived', u:1 };
-  const rem=left(s,now), elapsed=s.focusMs-rem;
-  const key=elapsed<10000?'takeoff':rem<12000?'landing':'cruise';
-  const labels={takeoff:'滑行与起飞',cruise:'巡航中',landing:'下降与进近'};
-  const u=key==='takeoff'?mix(0,.21,clamp(elapsed/10000)):key==='landing'?mix(.83,1,clamp(1-rem/12000)):mix(.21,.83,clamp((elapsed-10000)/(s.focusMs-22000)));
-  return { label:s.phase==='paused'?'专注已暂停':labels[key],key,u };
 }

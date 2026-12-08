@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blank, start, tick, action, note, left, flight, decode, display } from '../public/focus/timer.mjs';
+import { blank, start, tick, action, note, left, decode, display, choose, elapsed, replayFrame } from '../public/focus/timer.mjs';
 const m=60000, t=Date.UTC(2026,11,7,9);
 const launch=()=>start(blank(),{id:'flight-1',task:'写稿',focus:25,rest:5,now:t});
 test('the clock crosses both calculated deadlines without relying on frames',()=>{
@@ -30,10 +30,23 @@ test('a cancelled flight does not record a false landing',()=>{
   const s=action(launch(),'cancel',t+4*m);
   assert.equal(s.session,null);assert.equal(s.card,null);
 });
-test('progress uses the same deadlines; display rounds remaining seconds up',()=>{
-  const s=launch().session;
-  assert.equal(flight(s,t).key,'takeoff');assert.equal(flight(s,t+2*m).key,'cruise');
-  assert.equal(flight(s,t+25*m-5000).key,'landing');
-  assert.equal(flight(tick(launch(),t+25*m).session,t+25*m).u,1);
-  assert.equal(display(59001),'01:00');
+const fixture={id:'ab1234567890ffff',fn:'TEST',city:'Test',start:65000,lift:65090.5,seconds:90.5,date:'2026-12-06'};
+test('scheduled time anchors the first frame; simulated liftoff ends focus',()=>{
+  const pack=start(blank(),{id:'replay-1',task:'写一页',journey:fixture,rest:5,now:t});
+  assert.equal(pack.session.deadline,t+90500);
+  assert.equal(display(left(pack.session,t)),'01:31');
+  assert.equal(elapsed(pack.session,t),0);
+  assert.equal(tick(pack,t+90499).session.phase,'focus');
+  const live=tick(pack,t+90500);
+  assert.equal(live.session.phase,'rest');
+  assert.equal(elapsed(live.session,t+90500),90500);
+  assert.equal(elapsed(live.session,t+92500),92500);
+  assert.deepEqual(decode(JSON.stringify(live)),live);
+  assert.deepEqual(live.card.flight,fixture);
+});
+test('shuffle avoids immediate repeats; browser interpolation crosses north correctly',()=>{
+  assert.equal(choose([fixture,{...fixture,id:'b'}],fixture.id,()=>0).id,'b');
+  const result=replayFrame([[0,6,10,0,2,3.13,0,0,1],[2,7,20,1,2,-3.13,0,0,1]],1);
+  assert.equal(result[2],15);
+  assert.ok(Math.abs(result[5]-Math.PI)<.001);
 });

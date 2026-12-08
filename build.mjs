@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import * as esbuild from 'esbuild';
+import { writeFocusReplays } from './tools/focus-replays.mjs';
 import { entriesFromFixture } from './src/trainplan.js';
 
 const root = path.dirname(new URL(import.meta.url).pathname);
@@ -59,9 +60,12 @@ function copyDir(src, dst) {
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.mkdirSync(path.join(root, 'src/data'), { recursive: true });
-fs.writeFileSync(path.join(root, 'src/data/flights.gen.json'), JSON.stringify(buildFlights()));
+const flightData = buildFlights();
+fs.writeFileSync(path.join(root, 'src/data/flights.gen.json'), JSON.stringify(flightData));
 fs.writeFileSync(path.join(root, 'src/data/trains.gen.json'), JSON.stringify(buildTrains()));
 copyDir(path.join(root, 'public'), out);
+const replays = writeFocusReplays(flightData, readJSON('src/data/osm.json'), path.join(out,'focus','replays'));
+console.log('Focus departures with simulated liftoff:', replays.length);
 fs.copyFileSync(path.join(root, 'src/index.html'), path.join(out, 'index.html'));
 
 const opts = {
@@ -71,3 +75,7 @@ const opts = {
 };
 if (watch) { const ctx = await esbuild.context(opts); await ctx.watch(); }
 else await esbuild.build(opts);
+
+const focusOpts = { ...opts, entryPoints:[path.join(root,'src/focus-scene.js')], outfile:path.join(out,'focus','scene.js') };
+if (watch) { const ctx = await esbuild.context(focusOpts); await ctx.watch(); }
+else await esbuild.build(focusOpts);
