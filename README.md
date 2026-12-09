@@ -1,6 +1,8 @@
 # 微缩虹桥 · Tiny Hongqiao
 
-[English README](README.en.md) · [English site](https://tinyhongqiao.vercel.app/en/) · [English Focus Flight](https://tinyhongqiao.vercel.app/en/focus/)
+[English README](README.en.md) · [体验网站](https://tinyhongqiao.vercel.app/) · [飞机番茄钟](https://tinyhongqiao.vercel.app/focus/)
+
+首页和专注页会按浏览器语言自动切换，也可以手动切换并保存选择。
 
 上海虹桥枢纽（虹桥国际机场 ZSSS + 虹桥高铁站）的 3D 微缩模拟，灵感来自 [tinysfo.com](https://tinysfo.com/)。飞机和列车都按真实时刻表在沙盘里起降、进出站。
 

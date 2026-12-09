@@ -33,3 +33,59 @@ test('Focus English and Chinese keep the same timer module on the same origin', 
   assert.match(zh, /src="\/focus\/focus.mjs"/);
   assert.match(en, /not live/);
 });
+
+test('Browser preferences use the first supported language and default to English', async () => {
+  const { preferredLanguage } = await import('../tools/browser-language.mjs');
+  assert.equal(preferredLanguage(['zh-TW', 'en-US']), 'zh');
+  assert.equal(preferredLanguage(['en-GB', 'zh-CN']), 'en');
+  assert.equal(preferredLanguage(['ja', 'zh-Hant', 'en']), 'zh');
+  assert.equal(preferredLanguage(['ja']), 'en');
+});
+
+test('Shared URLs contain both languages and defer the app until the locale is chosen', async () => {
+  const { browserLanguagePage } = await import('../tools/browser-language.mjs');
+  const airport = read('src/index.html');
+  for (const [zh, en, module, href] of [
+    [airport, englishAirportPage(airport), './app.js', '/focus/'],
+    [read('public/focus/index.html'), read('public/focus/index.en.html'), '/focus/focus.mjs', '/']
+  ]) {
+    const page = browserLanguagePage(zh, en);
+    const translated = page.match(/<template id="english-page"[^>]*>([\s\S]*?)<\/template>/)?.[1];
+    assert.ok(translated);
+    assert.ok(translated.includes('href="' + href + '"'));
+    assert.ok(!translated.includes('href="/en/focus/"'));
+    assert.equal(page.split('src="' + module + '"').length, 2);
+    assert.ok(page.indexOf('navigator.languages') < page.indexOf('src="' + module + '"'));
+  }
+});
+
+test('Locale setup applies the browser preference, then respects a saved manual choice', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const { browserLanguagePage } = await import('../tools/browser-language.mjs');
+  const airport = read('src/index.html');
+  const page = browserLanguagePage(airport, englishAirportPage(airport));
+  const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const memory = new Map();
+  const run = (browser, path) => {
+    const url = 'https://tinyhongqiao.vercel.app' + path;
+    const doc = { documentElement: { lang: 'zh-CN' }, body: { replaceChildren() {} } };
+    const template = { dataset: { title: 'Tiny Hongqiao', description: 'English description' }, content: {}, remove() {} };
+    let click, destination;
+    const toggle = { removeAttribute() {}, addEventListener(_, cb) { click = cb; } };
+    doc.getElementById = () => template;
+    doc.querySelector = selector => selector.startsWith('meta') ? {} : toggle;
+    runInNewContext(script, {
+      URL, document: doc, navigator: { languages: [browser] },
+      location: { href: url, reload() { destination = url; }, replace(value) { destination = value; } },
+      localStorage: { getItem: key => memory.get(key), setItem: (key, value) => memory.set(key, value) }
+    });
+    return { lang: doc.documentElement.lang, toggle: () => { click({ button: 0, preventDefault() {} }); return destination; } };
+  };
+  assert.equal(run('zh-CN', '/').lang, 'zh-CN');
+  assert.equal(run('en-GB', '/focus/').lang, 'en');
+  assert.equal(run('en-GB', '/focus/#start').toggle(), 'https://tinyhongqiao.vercel.app/focus/#start');
+  assert.equal(run('en-GB', '/').lang, 'zh-CN');
+  assert.equal(run('en-GB', '/?lang=en').lang, 'en');
+  assert.equal(run('en-GB', '/').toggle(), 'https://tinyhongqiao.vercel.app/');
+  assert.equal(run('zh-CN', '/focus/').lang, 'en');
+});

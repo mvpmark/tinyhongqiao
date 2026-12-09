@@ -1,6 +1,8 @@
 # Tiny Hongqiao
 
-[简体中文](./README.md) · [Explore Hongqiao in English](https://tinyhongqiao.vercel.app/en/) · [Try the five-minute focus timer](https://tinyhongqiao.vercel.app/en/focus/)
+[简体中文](./README.md) · [Explore Hongqiao](https://tinyhongqiao.vercel.app/) · [Try the five-minute focus timer](https://tinyhongqiao.vercel.app/focus/)
+
+The site follows your browser language. You can switch between English and Chinese on either page.
 
 Tiny Hongqiao is an interactive 3D miniature of Shanghai Hongqiao International Airport (SHA / ZSSS) and Hongqiao Railway Station. Follow a plane from its gate to takeoff, or switch to the railway station and watch a high-speed train pull in. Inspired by [Tiny SFO](https://tinysfo.com/).
 
@@ -16,7 +18,7 @@ The layout is based on real map data. The animation uses a historical VariFlight
 
 ## Focus Flight
 
-The [five-minute focus timer](https://tinyhongqiao.vercel.app/en/focus/) is separate from the main simulation. It picks one of three curated Hongqiao departures. Write down one small thing to do and start with pushback. The plane taxis, waits short of the runway, and takes off as your break begins.
+The [five-minute focus timer](https://tinyhongqiao.vercel.app/focus/) is separate from the main simulation. It picks one of three curated Hongqiao departures. Write down one small thing to do and start with pushback. The plane taxis, waits short of the runway, and takes off as your break begins.
 
 The replay compresses longer waits but keeps the simulation's original timing for runway alignment, the takeoff roll, and liftoff. You can collapse the animation, replay the takeoff afterward, and leave a note for the next session. Task and session data stay in the local browser. Older sessions and notes remain compatible. The timer does not guarantee an alert when the page is suspended.
 

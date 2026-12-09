@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import * as esbuild from 'esbuild';
 import { englishAirportPage } from './tools/localize-html.mjs';
+import { browserLanguagePage } from './tools/browser-language.mjs';
 import { writeFocusReplays } from './tools/focus-replays.mjs';
 import { entriesFromFixture } from './src/trainplan.js';
 
@@ -68,11 +69,16 @@ copyDir(path.join(root, 'public'), out);
 const replays = writeFocusReplays(flightData, readJSON('src/data/osm.json'), path.join(out,'focus','replays'));
 console.log('Focus departures with simulated liftoff:', replays.length);
 const airportPage = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
-fs.writeFileSync(path.join(out, 'index.html'), airportPage);
+const airportEnglish = englishAirportPage(airportPage);
+fs.writeFileSync(path.join(out, 'index.html'), browserLanguagePage(airportPage, airportEnglish));
 fs.mkdirSync(path.join(out, 'en', 'focus'), { recursive: true });
-fs.writeFileSync(path.join(out, 'en', 'index.html'), englishAirportPage(airportPage));
+fs.writeFileSync(path.join(out, 'en', 'index.html'), airportEnglish);
+
+const focusChinese = path.join(out, 'focus', 'index.html');
 const focusEnglish = path.join(out, 'focus', 'index.en.html');
-if (fs.existsSync(focusEnglish)) fs.renameSync(focusEnglish, path.join(out, 'en', 'focus', 'index.html'));
+const focusEn = fs.readFileSync(focusEnglish, 'utf8');
+fs.writeFileSync(focusChinese, browserLanguagePage(fs.readFileSync(focusChinese, 'utf8'), focusEn));
+fs.renameSync(focusEnglish, path.join(out, 'en', 'focus', 'index.html'));
 
 
 const opts = {
