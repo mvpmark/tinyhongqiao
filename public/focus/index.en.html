@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Focus Flight | Tiny Hongqiao</title>
+<meta name="description" content="A five-minute focus timer set to a simulated departure from Shanghai Hongqiao Airport.">
+<link rel="alternate" hreflang="zh-CN" href="https://tinyhongqiao.vercel.app/focus/"><link rel="alternate" hreflang="en" href="https://tinyhongqiao.vercel.app/en/focus/">
+<meta name="theme-color" content="#101d24"><link rel="stylesheet" href="/focus/focus.css"><script type="module" src="/focus/focus.mjs"></script></head>
+<body><header class="top"><a href="/en/" class="back">← Tiny Hongqiao</a><span class="wordmark">TINY HONGQIAO <b> / </b> FOCUS</span><a class="language" href="/focus/" lang="zh-CN" hreflang="zh-CN">中文</a></header>
+<main>
+  <section class="flight" aria-label="Focus flight">
+    <div class="hero">
+      <div class="meta"><span class="signal"></span> HONGQIAO FOCUS FLIGHT <span class="serial">THQ / 01</span></div>
+      <h1>Five minutes to<br> get started</h1>
+      <p id="tagline">Start at pushback. Take a break at liftoff.</p>
+    </div>
+    <div class="instrument">
+      <p id="phase" aria-live="polite">Ready for pushback</p>
+      <div id="time" role="timer" aria-label="Time remaining">05:00</div>
+      <p id="flight-task" class="task-text" hidden></p>
+    </div>
+    <div class="runway">
+      <canvas id="airport" aria-hidden="true" hidden></canvas><canvas id="airport-map" aria-hidden="true" hidden></canvas>
+      <svg id="idle-view" viewBox="0 0 700 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M0 184H700M0 48H700" stroke="#5c807b" stroke-width="2"/>
+        <path d="M0 116H700" stroke="#82a6a1" stroke-width="3" stroke-dasharray="26 28"/>
+        <path d="M350 88l6 24 39 12v5l-37-4-4 15 12 5v3h-32v-3l12-5-4-15-37 4v-5l39-12z" fill="#ffcd7e"/>
+      </svg>
+      <span id="scene-status">Getting your aircraft ready…</span>
+    </div>
+    <div id="view-actions" class="view-actions" hidden><button id="quiet-view" type="button" class="quiet">Hide replay</button><button id="watch-lift" type="button" class="quiet" hidden>Replay takeoff · 10 sec</button></div>
+    <div class="flight-meta" id="flight-meta" hidden><strong id="flight-route"></strong><span id="flight-window"></span></div>
+  </section>
+  <section class="pass">
+    <div class="strip">BOARDING PASS <span>ORIGIN / SHA</span></div>
+    <div class="pass-body">
+      <form id="setup">
+        <p class="eyebrow">YOUR FOCUS BOARDING PASS</p>
+        <h2>What will you work on?</h2>
+        <label for="task">Task</label>
+        <input id="task" maxlength="80" required placeholder="e.g. Draft the opening paragraph">
+        <p class="muted">Pick one small step. Hit Push back to start your timer as the aircraft leaves the gate.</p>
+        <label for="rest-min">Break after liftoff · minutes</label>
+        <input id="rest-min" type="number" min="1" max="60" step="1" value="5" required>
+        <div id="ticket" class="ticket" hidden><strong id="ticket-route"></strong><span id="ticket-window"></span></div>
+        <p id="setup-error" class="notice" role="alert" hidden></p>
+        <div class="buttons"><button id="begin-flight" type="submit" class="primary" disabled>Push back · Start 5 min</button><button id="draw-flight" type="button" class="quiet">Switch flights</button></div>
+      </form>
+      <div id="flight-actions" hidden>
+        <p class="eyebrow" id="flight-kicker"></p>
+        <h2 id="action-title"></h2><p id="action-description" class="muted"></p>
+        <div class="buttons"><button id="operate" class="primary" type="button"></button><button id="abort" class="quiet" type="button" hidden>End session</button></div>
+        <div class="confirm" id="confirm-end" hidden><p>This session is unfinished and won’t be logged. End it anyway?</p><button id="abort-confirm" class="quiet" type="button">End session</button> <button id="abort-back" class="quiet" type="button">Keep going</button></div>
+      </div>
+      <section id="card" class="card" aria-labelledby="card-title" hidden>
+        <p class="eyebrow">FLIGHT LOG <span id="card-time"></span></p>
+        <h3 id="card-title"></h3>
+        <p id="card-note" class="note" hidden></p>
+        <form id="next-form" hidden><label for="next-step">What will you do next time?</label><textarea id="next-step" rows="2" maxlength="140" placeholder="e.g. Write the first paragraph"></textarea><button class="quiet" type="submit">Save next step</button><span id="saved" role="status"></span></form>
+        <button id="continue" class="quiet" type="button" hidden>Continue with next step ↗</button>
+      </section>
+      <p id="storage-warning" class="notice" hidden>This browser can’t save your progress. The timer still works, but refreshing will reset it.</p>
+    </div>
+  </section>
+</main>
+<footer>Flights come from a historical VariFlight snapshot. The 3D simulation is edited to fit five minutes. It is not live and does not show actual takeoff times.<br>Your flight log stays in this browser. The timer resumes when you return; alerts may not fire if you lock your screen or close the page.</footer>
+</body></html>

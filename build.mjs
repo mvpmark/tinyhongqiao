@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import * as esbuild from 'esbuild';
+import { englishAirportPage } from './tools/localize-html.mjs';
 import { writeFocusReplays } from './tools/focus-replays.mjs';
 import { entriesFromFixture } from './src/trainplan.js';
 
@@ -66,7 +67,13 @@ fs.writeFileSync(path.join(root, 'src/data/trains.gen.json'), JSON.stringify(bui
 copyDir(path.join(root, 'public'), out);
 const replays = writeFocusReplays(flightData, readJSON('src/data/osm.json'), path.join(out,'focus','replays'));
 console.log('Focus departures with simulated liftoff:', replays.length);
-fs.copyFileSync(path.join(root, 'src/index.html'), path.join(out, 'index.html'));
+const airportPage = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
+fs.writeFileSync(path.join(out, 'index.html'), airportPage);
+fs.mkdirSync(path.join(out, 'en', 'focus'), { recursive: true });
+fs.writeFileSync(path.join(out, 'en', 'index.html'), englishAirportPage(airportPage));
+const focusEnglish = path.join(out, 'focus', 'index.en.html');
+if (fs.existsSync(focusEnglish)) fs.renameSync(focusEnglish, path.join(out, 'en', 'focus', 'index.html'));
+
 
 const opts = {
   entryPoints: [path.join(root, 'src/main.js')],

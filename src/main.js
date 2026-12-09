@@ -14,6 +14,13 @@ import { Plan, LINE_ZH } from './trainplan.js';
 import { TrainFleet } from './trainmodel.js';
 import { Sim, T0, T_START, T_END, fmt, PHASE_ZH } from './sim.js';
 
+import { place, localized, airlines, phase, lines } from '../public/i18n.mjs';
+const en = document.documentElement.lang === 'en';
+const say = (cn, english) => en ? english : cn;
+const locationName = value => place(value, en);
+const report = value => localized(value, en);
+const side = isArr => isArr ? say('自', 'From') : say('往', 'To');
+
 const $ = id => document.getElementById(id);
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
@@ -56,9 +63,9 @@ addEventListener('resize', resize); resize();
 
 // ---------- HUD ----------
 const W = flights.weather || {}, OV = flights.overview || {};
-$('wx').textContent = `${W.type || ''} ${W.temp ? W.temp + '°C' : ''} · 风 ${W.windDir || '—'}° ${W.wind ?? ''}${W.windUnit === '米/秒' ? 'm/s' : ''}${/CAVOK/.test(W.metar || '') ? ' · CAVOK' : ''}`;
-$('ov').textContent = OV.status ? `执行 ${OV.status.executeNum} 班 · 准点率 ${OV.status.onTimeRate}%` : '—';
-const alName = c => AIRLINE_NAMES[c] || c || '';
+$('wx').textContent = `${report(W.type) || ''} ${W.temp ? W.temp + '°C' : ''} · ${say('风', 'Wind')} ${W.windDir || '—'}° ${W.wind ?? ''}${W.windUnit === '米/秒' ? 'm/s' : ''}${/CAVOK/.test(W.metar || '') ? ' · CAVOK' : ''}`;
+$('ov').textContent = OV.status ? say(`执行 ${OV.status.executeNum} 班 · 准点率 ${OV.status.onTimeRate}%`, `${OV.status.executeNum} flights · ${OV.status.onTimeRate}% on time`) : '—';
+const alName = c => (en ? airlines[c] : AIRLINE_NAMES[c]) || c || '';
 
 function setSky(v) {
   sky = v; for (const b of $('sky').children) b.classList.toggle('on', b.dataset.v === v);
@@ -96,7 +103,7 @@ const SL0 = T_START, SL1 = T_END;
 slider.oninput = () => { $('tlab').textContent = fmt(SL0 + (SL1 - SL0) * slider.value); };
 slider.onchange = () => { jump(SL0 + (SL1 - SL0) * slider.value); };
 function jump(t) {
-  $('ld').textContent = '正在推演 ' + fmt(t) + ' 的场面…'; $('loading').style.opacity = 1; $('loading').style.display = 'flex';
+  $('ld').textContent = say('正在推演 ' + fmt(t) + ' 的场面…', 'Simulating ' + fmt(t) + '…'); $('loading').style.opacity = 1; $('loading').style.display = 'flex';
   setTimeout(() => {
     sim.reset(t); clearObjs(); select(null);
     $('loading').style.opacity = 0; setTimeout(() => $('loading').style.display = 'none', 600);
@@ -106,16 +113,16 @@ function clearObjs() { for (const o of objs.values()) o.dispose(); objs.clear();
 
 const upEl = $('up');
 function updateHUD() {
-  $('clock').innerHTML = fmt(sim.t, true) + '<small>北京时间</small>';
+  $('clock').innerHTML = fmt(sim.t, true) + '<small>' + say('北京时间', 'UTC+8') + '</small>';
   const ph = {}; for (const p of sim.planes) ph[p.phase] = (ph[p.phase] || 0) + 1;
   const air = (ph.approach || 0) + (ph.climb || 0), mov = (ph.taxiIn || 0) + (ph.taxiOut || 0) + (ph.push || 0) + (ph.hold || 0) + (ph.rollout || 0) + (ph.roll || 0) + (ph.lineup || 0) + (ph.start || 0);
-  $('cnt').textContent = `空中 ${air} · 滑行 ${mov} · 停机 ${ph.parked || 0}`;
+  $('cnt').textContent = say(`空中 ${air} · 滑行 ${mov} · 停机 ${ph.parked || 0}`, `Air ${air} · Moving ${mov} · At stand ${ph.parked || 0}`);
   if (!document.activeElement || document.activeElement !== slider) {
     slider.value = Math.max(0, Math.min(1, (sim.t - SL0) / (SL1 - SL0))); $('tlab').textContent = fmt(sim.t);
   }
   const up = sim.upcoming(6);
   updateTrainHUD();
-  upEl.innerHTML = up.map(f => `<div class="f" data-fn="${f.fn}"><span class="tag ${f.kind === 'arr' ? 'a' : 'd'}">${f.kind === 'arr' ? '进' : '出'}</span><b>${f.fn}</b><i>${f.kind === 'arr' ? '自' : '往'} ${f.city || ''} · ${f.term}</i><span class="t">${fmt(f.t)}</span></div>`).join('');
+  upEl.innerHTML = up.map(f => `<div class="f" data-fn="${f.fn}"><span class="tag ${f.kind === 'arr' ? 'a' : 'd'}">${f.kind === 'arr' ? say('进','A') : say('出','D')}</span><b>${f.fn}</b><i>${side(f.kind === 'arr')} ${locationName(f.city) || ''} · ${f.term}</i><span class="t">${fmt(f.t)}</span></div>`).join('');
 }
 // high-speed rail: sorted arrival / departure events from the plan
 const tEvents = [];
@@ -125,9 +132,9 @@ const tupEl = $('tup');
 function updateTrainHUD() {
   let stand = 0, move = 0;
   for (let i = 0; i < fleet.n; i++) { if (fleet.items[i].phase === 2) stand++; else move++; }
-  $('tcnt').textContent = `在站 ${stand} · 进出站 ${move}`;
+  $('tcnt').textContent = say(`在站 ${stand} · 进出站 ${move}`, `At platform ${stand} · Moving ${move}`);
   const i0 = tEvents.findIndex(e => e.t >= sim.t - 15), list = i0 < 0 ? [] : tEvents.slice(i0, i0 + 4);
-  tupEl.innerHTML = list.map(e => `<div class="f" data-id="${e.s.id}"><span class="tag ${e.k === 'a' ? 'ta' : 'td'}">${e.k === 'a' ? '到' : '发'}</span><b>${e.s.code}</b><i>${e.k === 'a' ? '自 ' + e.s.o : '往 ' + e.s.d} · ${e.s.track} 道</i><span class="t">${fmt(e.t)}</span></div>`).join('');
+  tupEl.innerHTML = list.map(e => `<div class="f" data-id="${e.s.id}"><span class="tag ${e.k === 'a' ? 'ta' : 'td'}">${e.k === 'a' ? say('到','A') : say('发','D')}</span><b>${e.s.code}</b><i>${side(e.k === 'a')} ${locationName(e.k === 'a' ? e.s.o : e.s.d)} · ${say(e.s.track + ' 道', 'Track ' + e.s.track)}</i><span class="t">${fmt(e.t)}</span></div>`).join('');
 }
 tupEl.onclick = e => {
   const f = e.target.closest('.f'); if (!f) return;
@@ -166,49 +173,49 @@ function renderCard(force) {
   if (!force && key === cardKey) { const s = card.querySelector('.spd'); if (s) s.textContent = spdTxt(p); return; }
   cardKey = key;
   const from = isArr ? f.city : '上海虹桥', to = isArr ? '上海虹桥' : f.city;
-  const sched = isArr ? `计划 ${fmt(f.plan)}${f.act ? ' · 实际 ' + fmt(f.act) : f.est ? ' · 预计 ' + fmt(f.est) : ''}` : `计划 ${fmt(f.plan)}${f.est ? ' · 预计 ' + fmt(f.est) : ''}`;
+  const sched = isArr ? `${say('计划','Sched.')} ${fmt(f.plan)}${f.act ? say(' · 实际 ', ' · Actual ') + fmt(f.act) : f.est ? say(' · 预计 ', ' · Est. ') + fmt(f.est) : ''}` : `${say('计划','Sched.')} ${fmt(f.plan)}${f.est ? say(' · 预计 ', ' · Est. ') + fmt(f.est) : ''}`;
   const img = det?.liveryAsset ? det.liveryAsset.replace('.png', '-prev.jpg') : null;
-  const nxt = isArr && p.dep ? `<div class="row"><span class="k">后续航班</span><b>${p.dep.fn} 往 ${p.dep.city} ${fmt(p.dep.t)}</b></div>` : '';
+  const nxt = isArr && p.dep ? `<div class="row"><span class="k">${say('后续航班','Next flight')}</span><b>${p.dep.fn} ${side(false)} ${locationName(p.dep.city)} ${fmt(p.dep.t)}</b></div>` : '';
   card.innerHTML = `
     <div class="hd"><div><div class="fn">${f.fn}</div><div class="al">${alName(f.al)}${p.reg ? ' · ' + p.reg.replace(/^B(?!-)/, 'B-') : ''}</div></div><button class="x">×</button></div>
-    <div class="route"><span>${from}</span><span class="ar"></span><span>${to}</span></div>
-    <div class="ph"><b>${PHASE_ZH[p.phase] || p.phase}</b><span class="spd">${spdTxt(p)}</span></div>
-    ${img ? `<img src="${img}" alt="${det.liveryName || ''}">` : ''}
+    <div class="route"><span>${locationName(from)}</span><span class="ar"></span><span>${locationName(to)}</span></div>
+    <div class="ph"><b>${(en ? phase[p.phase] : PHASE_ZH[p.phase]) || p.phase}</b><span class="spd">${spdTxt(p)}</span></div>
+    ${img ? `<img src="${img}" alt="${report(det.liveryName) || ''}">` : ''}
     <div class="kv">
-      <div class="row"><span class="k">${isArr ? '到达' : '起飞'}</span><b>${sched}</b></div>
-      <div class="row"><span class="k">机型</span><b>${det?.type || p.T.name}${det?.type ? '' : '（机型示意）'}</b></div>
-      <div class="row"><span class="k">航站楼 / 机位</span><b>${f.term}${p.stand ? ' · ' + p.stand.ref : (p.lastStand ? ' · ' + p.lastStand : '')}</b></div>
-      ${p.special ? `<div class="row"><span class="k">涂装</span><b>${p.special}</b></div>` : ''}
-      ${det?.ageYears ? `<div class="row"><span class="k">机龄</span><b>${det.ageYears} 年</b></div>` : ''}
-      ${det?.ontimeRate ? `<div class="row"><span class="k">历史准点率</span><b>${det.ontimeRate}</b></div>` : ''}
-      <div class="row"><span class="k">状态（快照）</span><b>${f.status || '—'}${delayTxt(f.delay)}</b></div>
+      <div class="row"><span class="k">${isArr ? say('到达','Arrival') : say('起飞','Departure')}</span><b>${sched}</b></div>
+      <div class="row"><span class="k">${say('机型','Aircraft type')}</span><b>${det?.type || p.T.name}${det?.type ? '' : say('（机型示意）',' (illustrative)')}</b></div>
+      <div class="row"><span class="k">${say('航站楼 / 机位','Terminal / Stand')}</span><b>${f.term}${p.stand ? ' · ' + p.stand.ref : (p.lastStand ? ' · ' + p.lastStand : '')}</b></div>
+      ${p.special ? `<div class="row"><span class="k">${say('涂装','Livery')}</span><b>${report(p.special)}</b></div>` : ''}
+      ${det?.ageYears ? `<div class="row"><span class="k">${say('机龄','Aircraft age')}</span><b>${det.ageYears}${say(' 年',' years')}</b></div>` : ''}
+      ${det?.ontimeRate ? `<div class="row"><span class="k">${say('历史准点率','Historical on-time rate')}</span><b>${det.ontimeRate}</b></div>` : ''}
+      <div class="row"><span class="k">${say('状态（快照）','Snapshot status')}</span><b>${report(f.status) || '—'}${delayTxt(f.delay)}</b></div>
       ${nxt}
     </div>
-    <div class="btns"><button class="btn fol ${follow ? 'on' : ''}">${follow ? '取消跟随' : '跟随'}</button></div>
-    ${!det ? '<div class="note">外观按航司随机分配机型，仅作示意。</div>' : ''}`;
+    <div class="btns"><button class="btn fol ${follow ? 'on' : ''}">${follow ? say('取消跟随','Stop following') : say('跟随','Follow')}</button></div>
+    ${!det ? '<div class="note">' + say('外观按航司随机分配机型，仅作示意。','Aircraft appearance is illustrative.') + '</div>' : ''}`;
   card.querySelector('.x').onclick = () => select(null);
   card.querySelector('.fol').onclick = () => { follow = !follow; tv = false; $('mode').children[0].classList.remove('on'); renderCard(true); };
 }
-function delayTxt(d) { const n = parseInt(d, 10); if (!n) return ''; return n > 0 ? ` · 延误 ${n} 分` : ` · 提前 ${-n} 分`; }
+function delayTxt(d) { const n = parseInt(d, 10); if (!n) return ''; return n > 0 ? say(` · 延误 ${n} 分`, ` · ${n} min late`) : say(` · 提前 ${-n} 分`, ` · ${-n} min early`); }
 function spdTxt(p) {
   const kt = Math.round(p.v * 1.944);
-  if (p.phase === 'parked') return p.dep && p.flight === p.dep ? `推出 ≈ ${fmt(p.dep.tPush)}` : '';
-  if (p.phase === 'approach') return `${kt} kt · ${Math.round(p.y * 3.28)} ft · ${Math.max(0, Math.round(p.tTD - sim.t))} s 后接地`;
+  if (p.phase === 'parked') return p.dep && p.flight === p.dep ? `${say('推出','Pushback')} ≈ ${fmt(p.dep.tPush)}` : '';
+  if (p.phase === 'approach') return `${kt} kt · ${Math.round(p.y * 3.28)} ft · ${Math.max(0, Math.round(p.tTD - sim.t))} s ${say('后接地','to touchdown')}`;
   if (p.phase === 'climb') return `${kt} kt · ${Math.round(p.y * 3.28)} ft`;
   return `${kt} kt`;
 }
 
-const TRAIN_PH = { 1: '进站', 2: '停靠站台', 3: '出站' };
-const trainFam = t => /^CRH/.test(t) ? '和谐号' : /-Z$/.test(t) ? '智能复兴号' : '复兴号';
-const lineZh = k => LINE_ZH[k] || '—';
+const TRAIN_PH = en ? { 1: 'Arriving', 2: 'At platform', 3: 'Departing' } : { 1: '进站', 2: '停靠站台', 3: '出站' };
+const trainFam = t => /^CRH/.test(t) ? say('和谐号','Hexie') : /-Z$/.test(t) ? say('智能复兴号','Smart Fuxing') : say('复兴号','Fuxing');
+const lineZh = k => (en ? lines[k] : LINE_ZH[k]) || '—';
 function trainPhase(s, ph) {
-  if (ph === 1 && s.kind === 'orig') return '出库入线';
-  if (ph === 3 && s.kind === 'term') return '出站回库';
+  if (ph === 1 && s.kind === 'orig') return say('出库入线','Leaving depot');
+  if (ph === 3 && s.kind === 'term') return say('出站回库','Returning to depot');
   return TRAIN_PH[ph] || '—';
 }
 function trainSpd(s, it) {
   if (!it) return '';
-  if (it.phase === 2) return s.kind === 'term' ? `约 ${fmt(s.tDep)} 回库` : `发车 ${fmt(s.tDep)}`;
+  if (it.phase === 2) return s.kind === 'term' ? say(`约 ${fmt(s.tDep)} 回库`, `Depot ≈ ${fmt(s.tDep)}`) : `${say('发车','Dep.')} ${fmt(s.tDep)}`;
   return `${Math.round(it.v * 3.6)} km/h`;
 }
 function renderTrainCard(force) {
@@ -218,24 +225,24 @@ function renderTrainCard(force) {
   if (!force && key === cardKey) { const e = card.querySelector('.spd'); if (e) e.textContent = trainSpd(s, it); return; }
   cardKey = key;
   const from = s.kind === 'orig' ? '上海虹桥' : s.o, to = s.kind === 'term' ? '上海虹桥' : s.d;
-  const min = v => `${v > 0 ? '+' : '−'}${Math.max(1, Math.round(Math.abs(v) / 60))} 分`;
-  const adj = [s.shiftArr && Math.abs(s.shiftArr) >= 30 ? `到站 ${min(s.shiftArr)}` : '', s.shiftDep && Math.abs(s.shiftDep) >= 30 ? `发车 ${min(s.shiftDep)}` : ''].filter(Boolean).join(' · ');
+  const min = v => `${v > 0 ? '+' : '−'}${Math.max(1, Math.round(Math.abs(v) / 60))} ${say('分','min')}`;
+  const adj = [s.shiftArr && Math.abs(s.shiftArr) >= 30 ? `${say('到站','Arr.')} ${min(s.shiftArr)}` : '', s.shiftDep && Math.abs(s.shiftDep) >= 30 ? `${say('发车','Dep.')} ${min(s.shiftDep)}` : ''].filter(Boolean).join(' · ');
   const line = s.kind === 'term' ? lineZh(s.lineA) : s.kind === 'orig' ? lineZh(s.lineD) : s.lineA === s.lineD ? lineZh(s.lineA) : `${lineZh(s.lineA)} → ${lineZh(s.lineD)}`;
   card.innerHTML = `
-    <div class="hd"><div><div class="fn">${s.code}</div><div class="al">${trainFam(s.type)} ${s.type} · ${s.n} 辆编组</div></div><button class="x">×</button></div>
-    <div class="route tr"><span>${from}</span><span class="ar"></span><span>${to}</span></div>
+    <div class="hd"><div><div class="fn">${s.code}</div><div class="al">${trainFam(s.type)} ${s.type} · ${s.n} ${say('辆编组','cars')}</div></div><button class="x">×</button></div>
+    <div class="route tr"><span>${locationName(from)}</span><span class="ar"></span><span>${locationName(to)}</span></div>
     <div class="ph"><b>${trainPhase(s, ph)}</b><span class="spd">${trainSpd(s, it)}</span></div>
     <div class="kv">
-      <div class="row"><span class="k">到站</span><b>${s.a != null ? fmt(s.a) : '始发'}</b></div>
-      <div class="row"><span class="k">发车</span><b>${s.t != null ? fmt(s.t) : '终到'}</b></div>
-      <div class="row"><span class="k">股道 / 站台</span><b>${s.track} 道 · ${s.platform} 站台</b></div>
-      <div class="row"><span class="k">车型 / 长度</span><b>${s.type} · ${Math.round(s.L)} m</b></div>
-      <div class="row"><span class="k">进出站线路</span><b>${line}</b></div>
-      ${s.flags.length ? `<div class="row"><span class="k">标识</span><b>${s.flags.slice(0, 3).join(' · ')}</b></div>` : ''}
-      <div class="row"><span class="k">状态</span><b>${adj ? '推演调整 ' + adj : '按 12306 时刻'}</b></div>
+      <div class="row"><span class="k">${say('到站','Arrival')}</span><b>${s.a != null ? fmt(s.a) : say('始发','Origin')}</b></div>
+      <div class="row"><span class="k">${say('发车','Departure')}</span><b>${s.t != null ? fmt(s.t) : say('终到','Terminus')}</b></div>
+      <div class="row"><span class="k">${say('股道 / 站台','Track / Platform')}</span><b>${say(s.track + ' 道', 'Track ' + s.track)} · ${say(s.platform + ' 站台','Platform ' + s.platform)}</b></div>
+      <div class="row"><span class="k">${say('车型 / 长度','Type / Length')}</span><b>${s.type} · ${Math.round(s.L)} m</b></div>
+      <div class="row"><span class="k">${say('进出站线路','Rail corridor')}</span><b>${line}</b></div>
+      ${s.flags.length ? `<div class="row"><span class="k">${say('标识','Service notes')}</span><b>${s.flags.slice(0, 3).map(report).join(' · ')}</b></div>` : ''}
+      <div class="row"><span class="k">${say('状态','Schedule')}</span><b>${adj ? say('推演调整 ', 'Sim. adjustment: ') + adj : say('按 12306 时刻','From 12306 timetable')}</b></div>
     </div>
-    <div class="btns"><button class="btn fol ${follow ? 'on' : ''}">${follow ? '取消跟随' : '跟随'}</button></div>
-    <div class="note">股道、站台、车型与编组为示意推演；时刻取自 12306 周日时刻表。</div>`;
+    <div class="btns"><button class="btn fol ${follow ? 'on' : ''}">${follow ? say('取消跟随','Stop following') : say('跟随','Follow')}</button></div>
+    <div class="note">${say('股道、站台、车型与编组为示意推演；时刻取自 12306 周日时刻表。','Track, platform, train type and consist are illustrative. Times are based on a 12306 Sunday timetable.')}</div>`;
   card.querySelector('.x').onclick = () => selectTrain(null);
   card.querySelector('.fol').onclick = () => { follow = !follow; tv = false; $('mode').children[0].classList.remove('on'); renderTrainCard(true); };
 }
@@ -244,7 +251,7 @@ function renderTrainCard(force) {
 const labelsEl = $('labels'); const pool = [];
 const v3 = new THREE.Vector3();
 let screenPts = [];
-const placeEl = document.createElement('div'); placeEl.className = 'lb place'; placeEl.textContent = '上海虹桥站'; labelsEl.appendChild(placeEl);
+const placeEl = document.createElement('div'); placeEl.className = 'lb place'; placeEl.textContent = locationName('上海虹桥站'); labelsEl.appendChild(placeEl);
 const segDist = (px, py, ax, ay, bx, by) => {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
   return Math.hypot(px - ax - t * dx, py - ay - t * dy);
